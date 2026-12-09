@@ -1,6 +1,8 @@
 import { FAMILIES, chainInfo } from '../../core/chains';
 import { isMessageMethod, isSendMethod } from '../../core/methods';
-import { parsePaste, type PasteParse } from '../../core/paste';
+import { parsePaste } from '../../core/paste';
+import { checkDelivery } from '../../core/checks';
+import type { DeliveryResult } from '../../core/types';
 import type { ExportEnvelope, PendingSign, Settlement } from '../../core/types';
 import { truncate } from '../../core/util';
 import { call, closeSelf } from '../api';
@@ -35,18 +37,38 @@ export async function renderSign(envelopeId: string) {
       : message
         ? 'Signature, or the JSON file your script produced'
         : 'Signed transaction (base64/hex), a raw signature, or the JSON file your script produced',
-    oninput: () => onPaste(),
+    oninput: () => void onPaste(),
   });
   const parseMsg = h('div');
   const deliverBtn = h('button', { class: 'primary', disabled: true, onclick: () => void deliver() }, 'Deliver to dApp');
-  let parsed: PasteParse | null = null;
+  let ready: DeliveryResult | null = null;
+  let seq = 0;
 
-  function onPaste() {
-    parsed = paste.value.trim() ? parsePaste(paste.value, env) : null;
-    deliverBtn.disabled = !parsed?.ok || !!pending!.orphaned;
-    if (!parsed) parseMsg.replaceChildren();
-    else if (!parsed.ok) parseMsg.replaceChildren(h('div', { class: 'note err' }, parsed.error));
-    else parseMsg.replaceChildren(h('div', { class: 'note ok' }, `Detected: ${parsed.description}`));
+  async function onPaste() {
+    const mine = ++seq;
+    ready = null;
+    deliverBtn.disabled = true;
+    deliverBtn.textContent = 'Deliver to dApp';
+    if (!paste.value.trim()) return parseMsg.replaceChildren();
+    const parsed = parsePaste(paste.value, env);
+    if (!parsed.ok) return parseMsg.replaceChildren(h('div', { class: 'note err' }, parsed.error));
+    parseMsg.replaceChildren(h('div', { class: 'note ok' }, `Detected: ${parsed.description}`), h('p', { class: 'muted' }, 'Checking…'));
+    let check;
+    try {
+      check = await checkDelivery(env, parsed.result);
+    } catch (e) {
+      check = { level: 'error' as const, messages: [`Could not check: ${(e as Error).message}`], result: parsed.result };
+    }
+    if (mine !== seq) return; // a newer paste superseded this one
+    const cls = check.level === 'error' ? 'note err' : check.level === 'warn' ? 'note warn' : 'note ok';
+    parseMsg.replaceChildren(
+      h('div', { class: 'note ok' }, `Detected: ${parsed.description}`),
+      ...check.messages.filter(Boolean).map((m) => h('div', { class: cls }, m)),
+    );
+    if (check.level === 'error' || pending!.orphaned) return;
+    ready = check.result;
+    deliverBtn.disabled = false;
+    if (check.level === 'warn') deliverBtn.textContent = 'Deliver anyway';
   }
 
   async function settle(s: Settlement) {
@@ -55,8 +77,8 @@ export async function renderSign(envelopeId: string) {
   }
 
   async function deliver() {
-    if (!parsed?.ok) return;
-    const r = parsed.result;
+    if (!ready) return;
+    const r = ready;
     // A txid for a sign-only method: the dApp can't use it; tell it the user broadcast externally.
     if (r.kind === 'broadcastReceipt' && !send) {
       await settle({ ok: false, reason: 'broadcast-externally', message: `Broadcast externally as ${r.txid}.` });
@@ -104,9 +126,10 @@ export async function renderSign(envelopeId: string) {
     h('dl', { class: 'kv' },
       h('dt', {}, 'Origin'), h('dd', { class: 'mono' }, env.dappOrigin),
       h('dt', {}, 'Account'), h('dd', { class: 'mono' }, env.accountAddress),
-      !message && h('dt', {}, 'Freshness'), !message && h('dd', {}, fam.expiryNote),
-      env.summary && h('dt', {}, 'Summary'), env.summary && h('dd', {}, env.summary),
+      !message && h('dt', {}, 'Freshness'), !message && h('dd', {}, env.expiry.kind === 'solana-durable-nonce' ? `Durable nonce (account ${truncate(env.expiry.nonceAccount)}): does not expire while the nonce is unused.` : fam.expiryNote),
+      env.summary && !message && h('dt', {}, 'Summary'), env.summary && !message && h('dd', {}, env.summary),
     ),
+    message && env.summary && h('div', { class: 'card' }, h('div', { class: 'muted' }, 'Message text'), h('pre', { class: 'mono msg' }, env.summary)),
     ...notes,
     h('details', { open: true },
       h('summary', {}, `Payload (${env.payload.encoding}, ${env.payload.data.length} chars)`),
@@ -115,7 +138,7 @@ export async function renderSign(envelopeId: string) {
     ),
     h('details', {},
       h('summary', {}, 'How to sign elsewhere'),
-      h('p', { class: 'muted' }, `Script: scripts/${env.signingInstructions.script}`),
+      h('p', { class: 'muted' }, `Offline script: ${env.signingInstructions.script} (in the release's offline/ folder)`),
       h('ol', {}, env.signingInstructions.steps.map((s) => h('li', {}, s))),
     ),
     h('hr'),

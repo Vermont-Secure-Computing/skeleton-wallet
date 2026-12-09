@@ -93,4 +93,21 @@ async function buildTarget(target) {
   }
 }
 
-await Promise.all(selected.map(buildTarget));
+/** Offline signing scripts: run on the user's signing machine with plain Node, no dependencies. */
+async function buildOffline() {
+  await build({
+    absWorkingDir: root,
+    entryPoints: { 'solana-sign': 'offline/solana-sign.mjs' },
+    outdir: join(root, 'dist/offline'),
+    outExtension: { '.js': '.mjs' },
+    bundle: true,
+    platform: 'node',
+    format: 'esm',
+    target: ['node18'],
+    banner: { js: '#!/usr/bin/env node' },
+    logLevel: 'warning',
+  });
+  console.log('built offline -> dist/offline');
+}
+
+await Promise.all([...selected.map(buildTarget), watch ? null : buildOffline()]);

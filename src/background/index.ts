@@ -116,8 +116,10 @@ async function handlePage(msg: PageToBackground, origin: string, tabId: number):
       const env = { ...msg.envelope, dappOrigin: origin };
       const s = await getPersisted();
       const conn = s.connections[origin];
-      const authorised = conn?.accounts.some((a) => a.chain === env.chain && a.address === env.accountAddress);
-      if (!authorised) return errReply(ERROR.UNAUTHORIZED, `Account ${env.accountAddress} on ${env.chain} is not connected to ${origin}.`);
+      // Authorise by family + address: one address is valid on every network of its family
+      // (e.g. a Solana key on mainnet and devnet). The network the dApp names is shown to the user.
+      const authorised = conn?.accounts.some((a) => a.family === env.family && a.address === env.accountAddress);
+      if (!authorised) return errReply(ERROR.UNAUTHORIZED, `${env.accountAddress} is not connected to ${origin}.`);
       if (familyOf(env.chain) !== env.family) return errReply(ERROR.CHAIN_DISCONNECTED);
 
       await mutateSession((ss) => {
