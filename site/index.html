@@ -7,7 +7,9 @@
   <meta name="description" content="A browser wallet that holds no keys and signs nothing. dApps see a normal wallet; you sign on your own device, offline if you like, and paste the result back.">
   <meta property="og:title" content="Skeleton Wallet: a browser wallet with no keys">
   <meta property="og:description" content="dApps see a normal wallet. It holds no keys, signs nothing and makes no network requests. You sign wherever you trust.">
-  <meta property="og:image" content="img/icon-128.png">
+  <meta property="og:image" content="https://skeletonwallet.org/img/icon-128.png">
+  <link rel="canonical" href="https://skeletonwallet.org/">
+  <meta property="og:url" content="https://skeletonwallet.org/">
   <link rel="icon" href="img/favicon-32.png" sizes="32x32">
   <link rel="icon" href="img/icon.svg" type="image/svg+xml">
   <!-- Bunny Fonts: a privacy-respecting mirror of Google Fonts (no tracking, no cookies). -->
@@ -147,6 +149,19 @@
 
     .warranty { background: #e3e9e6; }
     .warranty p { margin: 0 0 14px; }
+
+
+    /* ---------- credits: maker and sponsor ---------- */
+    .credits { background: var(--paper); padding: 72px 0; border-top: 1px solid var(--rule); }
+    .credits .wrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 48px; }
+    .credit { display: flex; flex-direction: column; gap: 14px; align-items: flex-start; }
+    .credit p { margin: 0; color: var(--ink-soft); }
+    .credit .role { font: 600 15px var(--narrow); color: var(--ink-soft); }
+    .logo-link { display: inline-flex; align-items: center; min-height: 56px; text-decoration: none; color: var(--ink); }
+    .logo-link img { width: auto; display: block; }
+    .logo-vsc { height: 168px; }
+    .logo-vericeive { height: 56px; margin: 56px 0; } /* optically matches the taller VSC mark */
+    @media (max-width: 900px) { .credits .wrap { grid-template-columns: 1fr; } }
 
     footer { background: var(--film-deep); color: var(--bone-dim); padding: 40px 0; font-size: 15px; }
     footer .wrap { display: flex; flex-wrap: wrap; gap: 16px 32px; justify-content: space-between; align-items: center; }
@@ -383,9 +398,28 @@ pnpm build   <span class="c"># dist/chrome, dist/firefox, dist/safari, dist/offl
   </section>
 </main>
 
+<section class="credits" aria-label="Who makes Skeleton Wallet">
+  <div class="wrap">
+    <div class="credit">
+      <span class="role">Built by</span>
+      <a class="logo-link" href="https://github.com/Vermont-Secure-Computing">
+        <img class="logo-vsc" src="img/vsc-logo.png" width="173" height="216" alt="Vermont Secure Computing Consultancy">
+      </a>
+      <p>Open-source tools for keeping keys where they belong: with you.</p>
+    </div>
+    <div class="credit">
+      <span class="role">Sponsored by</span>
+      <a class="logo-link" href="https://vericeive.com" rel="sponsored noopener">
+        <img class="logo-vericeive" src="img/vericeive-logo.png" width="361" height="112" alt="Vericeive">
+      </a>
+      <p>Vericeive makes what we think is the world's best point-of-sale device. Thanks for supporting this project. <a href="https://vericeive.com" rel="sponsored noopener">Visit vericeive.com</a></p>
+    </div>
+  </div>
+</section>
+
 <footer>
   <div class="wrap">
-    <span>Skeleton Wallet is MIT licensed, by Vermont Secure Computing.</span>
+    <span>Skeleton Wallet is MIT licensed, by <a href="https://github.com/Vermont-Secure-Computing">Vermont Secure Computing</a>. Sponsored by <a href="https://vericeive.com" rel="sponsored noopener">Vericeive</a>.</span>
     <span><a href="https://github.com/Vermont-Secure-Computing/skeleton-wallet">Source on GitHub</a> &nbsp; <a href="https://github.com/Vermont-Secure-Computing/skeleton-wallet/tree/main/docs/architecture.md">Architecture</a></span>
   </div>
 </footer>
