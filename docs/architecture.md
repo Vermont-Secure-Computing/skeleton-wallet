@@ -5,8 +5,9 @@ signing request to the user's own pipeline and passes the result back.
 
 ## Invariants
 
-1. **No keys, no crypto.** No private keys, no signing, no crypto libraries.
-   Parsing transaction wire formats to compare bytes is allowed; producing signatures is not.
+1. **No keys, no signing.** No private keys and no crypto libraries. Parsing transaction wire
+   formats is allowed, and so is *verifying* a pasted signature with the browser's built-in
+   WebCrypto Ed25519 (skipped where unsupported). Producing signatures is not.
 2. **No network.** No host permissions, `connect-src 'none'` on extension pages,
    no RPC, no balances. Everything that needs the network lives in the offline scripts.
 3. **Addresses entered by hand.** On connect, the user picks a chain and pastes a public
@@ -110,3 +111,25 @@ that boundary in Firefox.
 
 The popup has no framework dependency: fewer dependencies is less supply-chain surface for a
 wallet, and the UI is small. The only build dependency is esbuild.
+
+## Solana (Phase 2)
+
+- **Wallet Standard** (`src/injected/solana/wallet-standard.ts`), registration protocol implemented
+  by hand (no runtime dependencies): `standard:connect` (incl. silent), `standard:disconnect`,
+  `standard:events`, `solana:signTransaction`, `solana:signAndSendTransaction`, `solana:signMessage`.
+  Legacy and v0 transactions. Accounts list all clusters, since one address is valid on all of them;
+  the cluster the dApp names travels in the envelope.
+- **`window.solana` shim** for older dApps, installed only if no other wallet owns `window.solana`.
+  Accepts web3.js `Transaction` / `VersionedTransaction` or raw bytes and returns the same type.
+  `isPhantom` / `window.phantom` only with the impersonation toggle on.
+- **Envelope** carries blockhash or durable-nonce expiry, rebuild policy (forbidden when another
+  signer already signed), other required signers, and a summary (programs, fee payer).
+- **Checks before delivery** (`src/core/checks.ts`): the pasted transaction must have the user as a
+  signer with a valid signature; it is classed as identical, blockhash-only rebuild, or changed
+  contents (warning), and a rebuild of a co-signed transaction is refused. A bare signature is
+  verified against the original message, then attached by the adapter.
+- **Offline script** `dist/offline/solana-sign.mjs` (source `offline/solana-sign.mjs`): zero-dependency
+  Node script sharing the wire parser. `inspect`, `message` (raw bytes for a hardware/other signer),
+  `sign --keypair` (air-gapped by default; `--refresh-blockhash` and `--broadcast` use RPC),
+  `attach --signature`.
+- Not yet: `solana:signIn` (Sign-In With Solana). dApps that need it fall back to `signMessage`.

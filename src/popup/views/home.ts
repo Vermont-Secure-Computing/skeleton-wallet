@@ -37,7 +37,7 @@ export async function renderHome() {
     );
 
   mount(
-    h('div', { class: 'row spread' }, h('h1', {}, 'Skeleton Wallet'), h('span', { class: 'badge' }, 'no keys · no network')),
+    h('div', { class: 'row spread' }, h('div', { class: 'row' }, h('img', { src: '../icons/icon-32.png', width: 24, height: 24, alt: '' }), h('h1', {}, 'Skeleton Wallet')), h('span', { class: 'badge' }, 'no keys · no network')),
 
     h('h2', {}, 'Pending requests'),
     pendingItems.length ? pendingItems : h('p', { class: 'muted' }, 'None.'),

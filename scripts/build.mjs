@@ -81,7 +81,7 @@ async function buildTarget(target) {
   await writeFile(join(out, 'manifest.json'), JSON.stringify(manifestFor(target), null, 2));
   await cp(join(root, 'src/popup/index.html'), join(out, 'popup/index.html'));
   await cp(join(root, 'src/popup/popup.css'), join(out, 'popup/popup.css'));
-  // Icons, when added: await cp(join(root, 'src/icons'), join(out, 'icons'), { recursive: true });
+  await cp(join(root, 'src/icons'), join(out, 'icons'), { recursive: true, filter: (f) => !f.endsWith('.svg') });
 
   if (watch) {
     const ctx = await context(opts);
@@ -93,4 +93,26 @@ async function buildTarget(target) {
   }
 }
 
-await Promise.all(selected.map(buildTarget));
+/** Offline signing scripts: run on the user's signing machine with plain Node, no dependencies. */
+async function buildOffline() {
+  await rm(join(root, 'dist/offline'), { recursive: true, force: true });
+  await build({
+    absWorkingDir: root,
+    entryPoints: { 'solana/solana-sign': 'offline/solana/solana-sign.mjs' },
+    outdir: join(root, 'dist/offline'),
+    outExtension: { '.js': '.mjs' },
+    bundle: true,
+    platform: 'node',
+    format: 'esm',
+    target: ['node18'],
+    banner: { js: '#!/usr/bin/env node' },
+    logLevel: 'warning',
+  });
+  // Examples that run as-is (no bundling needed) and the README with the no-warranty notice.
+  for (const f of ['README.md', 'solana/solana_sign.py', 'solana/ledger-sign.mjs', 'solana/package.json']) {
+    await cp(join(root, 'offline', f), join(root, 'dist/offline', f));
+  }
+  console.log('built offline -> dist/offline');
+}
+
+await Promise.all([...selected.map(buildTarget), watch ? null : buildOffline()]);

@@ -1,9 +1,10 @@
 /**
- * MAIN-world entry. Runs at document_start in every https page.
- * Chain adapters (Wallet Standard, EIP-1193, ...) register here from Phase 2 on.
+ * MAIN-world entry. Runs at document_start in every https page, before page scripts.
  */
 import { LOG_PREFIX } from '../core/constants';
 import { SkeletonClient, WalletError } from './shared/client';
+import { registerWallet, SkeletonSolanaWallet } from './solana/wallet-standard';
+import { applyPhantomImpersonation, installLegacySolana } from './solana/legacy';
 
 declare global {
   interface Window {
@@ -12,18 +13,25 @@ declare global {
 }
 
 (() => {
-  if (window.skeletonWallet) return; // already injected (e.g. duplicate script)
+  if (window.skeletonWallet) return; // already injected
   const client = new SkeletonClient();
 
-  // Direct handle for testing and for dApps that want to integrate explicitly.
-  // Normal dApps never see this; they find the wallet through the standard interfaces.
+  // Direct handle for testing and explicit integrations. Normal dApps use the standard interfaces.
   Object.defineProperty(window, 'skeletonWallet', {
     value: Object.freeze({ version: '0.1.0', client, WalletError }),
     writable: false,
     configurable: false,
   });
 
-  // Phase 2+: registerSolanaWallet(client); registerEip1193(client, settings); ...
+  // Solana: Wallet Standard (primary) + window.solana shim (legacy dApps).
+  const solana = new SkeletonSolanaWallet(client);
+  registerWallet(solana);
+  const legacy = installLegacySolana(solana);
+
+  // Settings arrive asynchronously; impersonation flags are read by dApps after load.
+  void client.getSettings().then((s) => {
+    if (s?.impersonate.phantom && legacy) applyPhantomImpersonation(legacy);
+  });
 
   console.debug(`${LOG_PREFIX} injected on ${location.origin}`);
 })();

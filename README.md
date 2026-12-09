@@ -9,9 +9,23 @@ See [docs/architecture.md](docs/architecture.md) for the design.
 
 ## Status
 
-- Done: message relay (page ↔ content bridge ↔ background), pending-request registry, connect
-  and sign windows, toolbar popup, per-browser builds, end-to-end test in Chrome.
-- Next: Solana Wallet Standard adapter and offline signing script (Phase 2), then EVM, Bitcoin, …
+- Done: message relay, connect and sign windows, toolbar popup, per-browser builds.
+- Done: **Solana** via Wallet Standard and a `window.solana` shim, with pre-delivery checks
+  (signature verification, rebuild detection) and a zero-dependency offline signing script.
+- Next: EVM (EIP-1193 + EIP-6963), then Bitcoin, Sui, Cosmos, TON.
+
+## Signing a Solana request offline
+
+```bash
+node dist/offline/solana/solana-sign.mjs inspect envelope.json
+node dist/offline/solana/solana-sign.mjs sign envelope.json --keypair ~/cold.json --out result.json
+# slow pipeline? new blockhash first (needs RPC):  --refresh-blockhash --rpc <url>
+# hardware signer: `message envelope.json --out msg.bin`, sign msg.bin, paste the 64-byte signature
+```
+Paste `result.json` (or the signature, or a txid) into the sign window.
+
+More example signers (Python for air-gapped machines, Ledger) and the paste-back formats are in
+[offline/README.md](offline/README.md). They are examples only, without warranty.
 
 ## Build
 
@@ -41,6 +55,13 @@ src/injected/    MAIN world: client, pending registry, (Phase 2+) chain adapters
 src/content/     ISOLATED world relay
 src/background/  router, storage, request windows
 src/popup/       toolbar popup + connect/sign windows
-scripts/         build (and, Phase 2+, offline signing scripts)
+scripts/         build
+offline/         example offline signers + formats (copied/bundled to dist/offline)
+site/            project website (GitHub Pages; scripts/screenshots.mjs refreshes site/img)
+src/icons/       icon sources (SVG) and PNGs; scripts/icons.sh regenerates
 test/            end-to-end tests
 ```
+
+## License
+
+[MIT](LICENSE). Provided as is, without warranty; see the license and [offline/README.md](offline/README.md).
