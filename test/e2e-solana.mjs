@@ -20,7 +20,8 @@ import assert from 'node:assert/strict';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const extPath = join(root, 'dist/chrome');
-const SCRIPT = join(root, 'dist/offline/solana-sign.mjs');
+const SCRIPT = join(root, 'dist/offline/solana/solana-sign.mjs');
+const PY = join(root, 'dist/offline/solana/solana_sign.py');
 const tmp = await mkdtemp(join(tmpdir(), 'sw-sol-'));
 
 // --- user's "signing machine" ------------------------------------------------
@@ -184,6 +185,23 @@ await step('signTransaction → offline script `sign` → paste result.json → 
   assert.ok(r.ok, r.msg);
   const signed = new Uint8Array(r.v);
   assert.ok(verify(A.pub, msg, sigAt(signed, 0)), 'returned signature does not verify');
+});
+
+await step('Python example signer (solana_sign.py) → paste → verified, identical, delivered', async () => {
+  const { tx, msg } = buildTx([A.pub]);
+  const popup = await start(SIGN_TX, [...tx]);
+  const env = await envelopeFrom(popup);
+  const envFile = await saveEnvelope(env);
+  assert.match(execFileSync('python3', [PY, 'inspect', envFile], { encoding: 'utf8' }), new RegExp(`signer 0  ${A.address}`));
+  const out = execFileSync('python3', [PY, 'sign', envFile, '--keypair', A.file], { encoding: 'utf8' });
+  const body = await pasteAndCheck(popup, out);
+  assert.match(body, /Identical to the transaction the dApp built/);
+  assert.match(body, /Signature verified/);
+  await popup.click('button.primary');
+  const r = await result();
+  assert.ok(r.ok, r.msg);
+  assert.ok(verify(A.pub, msg, sigAt(new Uint8Array(r.v), 0)));
+  assert.throws(() => execFileSync('python3', [PY, 'sign', envFile, '--keypair', WRONG.file], { stdio: 'pipe' }), /but the request is for/);
 });
 
 await step('signature-only pipeline: `message` bytes signed externally, signature attached by the adapter', async () => {

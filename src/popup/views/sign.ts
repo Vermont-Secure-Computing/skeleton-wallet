@@ -138,7 +138,7 @@ export async function renderSign(envelopeId: string) {
     ),
     h('details', {},
       h('summary', {}, 'How to sign elsewhere'),
-      h('p', { class: 'muted' }, `Offline script: ${env.signingInstructions.script} (in the release's offline/ folder)`),
+      h('p', { class: 'muted' }, `Example script: ${env.signingInstructions.script}. More example signers (Python, Ledger) are in the offline/ folder of the release. Examples only, no warranty.`),
       h('ol', {}, env.signingInstructions.steps.map((s) => h('li', {}, s))),
     ),
     h('hr'),

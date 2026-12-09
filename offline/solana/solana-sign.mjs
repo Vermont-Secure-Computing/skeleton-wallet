@@ -13,7 +13,7 @@
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createPrivateKey, createPublicKey, sign as edSign, verify as edVerify } from 'node:crypto';
-import { base58ToBytes, base64ToBytes, bytesToBase58, bytesToBase64 } from '../src/core/encoding.ts';
+import { base58ToBytes, base64ToBytes, bytesToBase58, bytesToBase64 } from '../../src/core/encoding.ts';
 import {
   describeTransaction,
   durableNonceAccount,
@@ -22,7 +22,7 @@ import {
   signerIndex,
   withBlockhash,
   withSignature,
-} from '../src/core/solana/wire.ts';
+} from '../../src/core/solana/wire.ts';
 
 const USAGE = `skeleton-wallet offline Solana signer (no dependencies)
 

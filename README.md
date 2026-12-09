@@ -17,12 +17,15 @@ See [docs/architecture.md](docs/architecture.md) for the design.
 ## Signing a Solana request offline
 
 ```bash
-node dist/offline/solana-sign.mjs inspect envelope.json
-node dist/offline/solana-sign.mjs sign envelope.json --keypair ~/cold.json --out result.json
+node dist/offline/solana/solana-sign.mjs inspect envelope.json
+node dist/offline/solana/solana-sign.mjs sign envelope.json --keypair ~/cold.json --out result.json
 # slow pipeline? new blockhash first (needs RPC):  --refresh-blockhash --rpc <url>
 # hardware signer: `message envelope.json --out msg.bin`, sign msg.bin, paste the 64-byte signature
 ```
 Paste `result.json` (or the signature, or a txid) into the sign window.
+
+More example signers (Python for air-gapped machines, Ledger) and the paste-back formats are in
+[offline/README.md](offline/README.md). They are examples only, without warranty.
 
 ## Build
 
@@ -53,6 +56,7 @@ src/content/     ISOLATED world relay
 src/background/  router, storage, request windows
 src/popup/       toolbar popup + connect/sign windows
 scripts/         build
-offline/         offline signing scripts (built to dist/offline, plain Node, no dependencies)
+offline/         example offline signers + formats (copied/bundled to dist/offline)
+src/icons/       icon sources (SVG) and PNGs; scripts/icons.sh regenerates
 test/            end-to-end tests
 ```
