@@ -1,0 +1,29 @@
+{
+  "manifest_version": 3,
+  "name": "Skeleton Wallet",
+  "version": "0.1.0",
+  "description": "A keyless wallet for dApps: hands signing requests to your own offline pipeline and passes signed results back. No keys, no signing, no network access.",
+  "permissions": ["storage"],
+  "action": {
+    "default_title": "Skeleton Wallet",
+    "default_popup": "popup/index.html"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://*/*", "http://localhost/*", "http://127.0.0.1/*"],
+      "js": ["injected.js"],
+      "run_at": "document_start",
+      "all_frames": false,
+      "world": "MAIN"
+    },
+    {
+      "matches": ["https://*/*", "http://localhost/*", "http://127.0.0.1/*"],
+      "js": ["bridge.js"],
+      "run_at": "document_start",
+      "all_frames": false
+    }
+  ],
+  "content_security_policy": {
+    "extension_pages": "default-src 'self'; script-src 'self'; object-src 'none'; connect-src 'none'; img-src 'self' data:; style-src 'self'"
+  }
+}
