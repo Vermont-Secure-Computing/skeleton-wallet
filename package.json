@@ -17,5 +17,6 @@
     "esbuild": "^0.24.0",
     "typescript": "^5.6.3",
     "playwright": "^1.49.0"
-  }
+  },
+  "license": "MIT"
 }

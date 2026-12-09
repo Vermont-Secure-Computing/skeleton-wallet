@@ -8,7 +8,8 @@ This folder contains **example** signers so the round trip works out of the box.
 > **No warranty, no security responsibility.** These are examples, provided as is, without
 > warranty of any kind. They are short on purpose so you can read them in full. Whether they
 > are appropriate for your keys, your machine and your threat model is your decision. Review
-> them, or write your own: the formats below are all you need.
+> them, or write your own: the formats below are all you need. Licensed under the
+> [MIT License](../LICENSE), which includes the full warranty disclaimer.
 
 ## The examples
 

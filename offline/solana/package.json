@@ -6,5 +6,6 @@
   "dependencies": {
     "@ledgerhq/hw-app-solana": "^7.2.0",
     "@ledgerhq/hw-transport-node-hid": "^6.29.0"
-  }
+  },
+  "license": "MIT"
 }

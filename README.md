@@ -60,3 +60,7 @@ offline/         example offline signers + formats (copied/bundled to dist/offli
 src/icons/       icon sources (SVG) and PNGs; scripts/icons.sh regenerates
 test/            end-to-end tests
 ```
+
+## License
+
+[MIT](LICENSE). Provided as is, without warranty; see the license and [offline/README.md](offline/README.md).
