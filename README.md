@@ -57,6 +57,7 @@ src/background/  router, storage, request windows
 src/popup/       toolbar popup + connect/sign windows
 scripts/         build
 offline/         example offline signers + formats (copied/bundled to dist/offline)
+site/            project website (GitHub Pages; scripts/screenshots.mjs refreshes site/img)
 src/icons/       icon sources (SVG) and PNGs; scripts/icons.sh regenerates
 test/            end-to-end tests
 ```
