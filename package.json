@@ -5,23 +5,17 @@
   "type": "module",
   "description": "Keyless signing-buffer browser wallet extension",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc --noEmit && vite build",
-    "typecheck": "tsc --noEmit"
-  },
-  "dependencies": {
-    "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "build": "tsc --noEmit && node scripts/build.mjs",
+    "build:chrome": "node scripts/build.mjs chrome",
+    "build:firefox": "node scripts/build.mjs firefox",
+    "build:safari": "node scripts/build.mjs safari",
+    "dev": "node scripts/build.mjs --watch chrome",
+    "typecheck": "tsc --noEmit",
+    "test:e2e": "node scripts/build.mjs chrome && node test/e2e-chrome.mjs"
   },
   "devDependencies": {
-    "@crxjs/vite-plugin": "^2.0.0",
-    "@types/chrome": "^0.0.287",
-    "@types/react": "^18.3.12",
-    "@types/react-dom": "^18.3.1",
-    "@vitejs/plugin-react": "^4.3.4",
-    "@wallet-standard/base": "^1.1.0",
-    "@wallet-standard/features": "^1.1.0",
+    "esbuild": "^0.24.0",
     "typescript": "^5.6.3",
-    "vite": "^5.4.11"
+    "playwright": "^1.49.0"
   }
 }

@@ -43,7 +43,7 @@ export const ERROR = {
 } as const;
 
 export const POPUP = {
-  path: 'src/popup/index.html',
+  path: 'popup/index.html',
   width: 420,
   height: 640,
 } as const;

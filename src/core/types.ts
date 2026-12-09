@@ -94,7 +94,7 @@ export type SendMethod =
 
 export const ENVELOPE_VERSION = 1 as const;
 
-export type Encoding = 'base64' | 'hex' | 'utf8' | 'json';
+export type Encoding = 'base64' | 'base58' | 'hex' | 'utf8' | 'json';
 
 export interface EncodedData {
   encoding: Encoding;
@@ -246,6 +246,8 @@ export interface PendingSign {
   envelope: ExportEnvelope;
   tabId: number;
   windowId?: number; // popup window, if open
+  /** The dApp tab closed or navigated away. The payload stays viewable; delivery is impossible. */
+  orphaned?: boolean;
 }
 
 export interface PendingConnect {
@@ -258,14 +260,19 @@ export interface PendingConnect {
 // Messages
 // ---------------------------------------------------------------------------
 
-/** Page (injected) -> background, via the content bridge. Each expects a reply. */
+/** Page (injected) -> background, via the content bridge. Each expects a Reply. */
 export type PageToBackground =
+  | { type: 'hello' } // sent by the bridge on page load; orphans stale requests for the tab
   | { type: 'getConnection' }
-  | { type: 'connect'; request: Omit<ConnectRequest, 'dappOrigin'> }
+  | { type: 'connect'; request: Omit<ConnectRequest, 'dappOrigin'>; silent?: boolean }
   | { type: 'disconnect' }
   | { type: 'requestSignature'; envelope: Omit<ExportEnvelope, 'dappOrigin'> }
   | { type: 'cancel'; id: string }
   | { type: 'getSettings' };
+
+/** Reply values for page requests that may need user interaction. */
+export type ConnectReply = { status: 'connected'; account: Account } | { status: 'pending' };
+export type SignReply = { status: 'pending' };
 
 /** Background -> page, pushed through the content bridge (no reply). */
 export type BackgroundToPage =
@@ -276,12 +283,23 @@ export type BackgroundToPage =
 
 /** Popup -> background. */
 export type PopupToBackground =
+  | { type: 'listPending' }
   | { type: 'getPending'; id: string }
   | { type: 'settleConnect'; requestId: string; settlement: ConnectSettlement }
   | { type: 'settleSign'; envelopeId: string; settlement: Settlement }
+  | { type: 'dismissSign'; envelopeId: string } // remove an orphaned request
+  | { type: 'openRequest'; id: string } // focus or open the request window
   | { type: 'getState' }
   | { type: 'updateSettings'; settings: Partial<Settings> }
+  | { type: 'saveAccount'; account: Account }
+  | { type: 'forgetAccount'; chain: ChainRef }
   | { type: 'forgetConnection'; origin: string };
+
+/** Wire format for chrome.runtime messages. */
+export type WireMessage =
+  | { channel: 'page'; msg: PageToBackground }
+  | { channel: 'popup'; msg: PopupToBackground }
+  | { channel: 'push'; msg: BackgroundToPage };
 
 /** The dApp origin is always stamped by the background from sender.origin, never trusted from the page. */
 export type Reply<T> = { ok: true; value: T } | { ok: false; error: { code: number; message: string } };
