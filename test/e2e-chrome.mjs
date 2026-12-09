@@ -6,8 +6,8 @@
  *   CHROME=/path/to/chrome node test/e2e-chrome.mjs
  *
  * Drives the page-side client directly (window.skeletonWallet.client) and the
- * popup windows the background opens, covering connect, reconnect, sign with
- * signature paste-back, external broadcast, txid paste-back, and tab-close orphaning.
+ * popup windows the background opens, covering connect, reconnect, paste-back checks,
+ * external broadcast, txid paste-back, and tab-close orphaning.
  */
 import { chromium } from 'playwright';
 import { createServer } from 'node:http';
@@ -106,20 +106,19 @@ await step('signing for an unconnected account is refused', async () => {
   assert.equal(code, 4100);
 });
 
-await step('sign: signature pasted back is delivered as kind "signature"', async () => {
+await step('sign: paste-back is checked against the payload (garbage payload → Deliver disabled → Reject)', async () => {
   const popupP = nextPopup();
   await page.evaluate((env) => {
-    window.__sig = window.skeletonWallet.client.requestSignature(env);
+    window.__sig = window.skeletonWallet.client.requestSignature(env).then(() => 'resolved', (e) => e.code);
   }, baseEnvelope('solana:signTransaction'));
   const popup = await popupP;
   await popup.waitForSelector('textarea:not([readonly])');
-  const sig64 = Buffer.alloc(64, 7).toString('base64');
-  await popup.fill('textarea:not([readonly])', sig64);
+  await popup.fill('textarea:not([readonly])', Buffer.alloc(64, 7).toString('base64'));
+  await popup.waitForFunction(() => !document.body.textContent.includes('Checking…'));
   assert.match(await popup.textContent('body'), /Detected: Signature \(64 bytes\)/);
-  await popup.click('button.primary');
-  const res = await page.evaluate(() => window.__sig);
-  assert.equal(res.kind, 'signature');
-  assert.equal(res.data.data, sig64);
+  assert.equal(await popup.isDisabled('button.primary'), true, 'must not deliver against an unparseable transaction');
+  await popup.getByRole('button', { name: 'Reject' }).click();
+  assert.equal(await page.evaluate(() => window.__sig), 4001);
 });
 
 await step('sign: "I broadcast it myself" (two-step) rejects with broadcast-externally', async () => {
