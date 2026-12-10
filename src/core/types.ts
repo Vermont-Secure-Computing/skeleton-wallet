@@ -225,9 +225,12 @@ export interface Connection {
 
 /** chrome.storage.local — survives restarts. */
 export interface PersistedState {
-  version: 1;
-  /** Last address used per chain; pre-fills the connect screen. */
-  accounts: Partial<Record<ChainRef, Account>>;
+  version: 2;
+  /**
+   * Address book: every address the user has entered, with labels. Several per chain are fine
+   * (cold wallets, treasury, watch-only addresses of others). Most recently used first.
+   */
+  addresses: Account[];
   connections: Record<string, Connection>; // keyed by origin
   settings: Settings;
 }
@@ -241,6 +244,8 @@ export interface Settings {
 export interface SessionState {
   pendingSign: Record<string, PendingSign>; // keyed by envelopeId
   pendingConnect: Record<string, PendingConnect>; // keyed by requestId
+  /** Open tabs with the injected script, by tab id -> page origin; lets account switches reach live pages. */
+  tabs: Record<string, string>;
 }
 
 export interface PendingSign {
@@ -292,8 +297,9 @@ export type PopupToBackground =
   | { type: 'openRequest'; id: string } // focus or open the request window
   | { type: 'getState' }
   | { type: 'updateSettings'; settings: Partial<Settings> }
-  | { type: 'saveAccount'; account: Account }
-  | { type: 'forgetAccount'; chain: ChainRef }
+  | { type: 'saveAccount'; account: Account } // add to the address book, or update its label
+  | { type: 'forgetAccount'; family: ChainFamily; address: string }
+  | { type: 'switchAccount'; origin: string; account: Account } // change a connected site's account
   | { type: 'forgetConnection'; origin: string };
 
 /** Wire format for chrome.runtime messages. */
