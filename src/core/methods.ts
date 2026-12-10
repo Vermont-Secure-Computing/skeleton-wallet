@@ -10,6 +10,7 @@ const SEND: ReadonlySet<SignMethod> = new Set<SendMethod>([
 
 const MESSAGE: ReadonlySet<SignMethod> = new Set<SignMethod>([
   'solana:signMessage',
+  'solana:signIn',
   'evm:personal_sign',
   'evm:eth_signTypedData_v4',
   'bitcoin:signMessage',

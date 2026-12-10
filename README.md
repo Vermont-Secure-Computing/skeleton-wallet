@@ -18,9 +18,11 @@ See [docs/architecture.md](docs/architecture.md) for the design.
 
 ```bash
 node dist/offline/solana/solana-sign.mjs inspect envelope.json
-node dist/offline/solana/solana-sign.mjs sign envelope.json --keypair ~/cold.json --out result.json
-# slow pipeline? new blockhash first (needs RPC):  --refresh-blockhash --rpc <url>
-# hardware signer: `message envelope.json --out msg.bin`, sign msg.bin, paste the 64-byte signature
+node dist/offline/solana/solana-sign.mjs sign envelope.json --keypair - --out result.json   # paste key, hidden
+# slow, air-gapped pipeline: get a blockhash online, sign offline, broadcast online
+node dist/offline/solana/solana-sign.mjs blockhash --network mainnet
+node dist/offline/solana/solana-sign.mjs sign envelope.json --keypair - --blockhash <value> --out result.json
+node dist/offline/solana/solana-sign.mjs broadcast result.json
 ```
 Paste `result.json` (or the signature, or a txid) into the sign window.
 

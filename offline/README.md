@@ -15,7 +15,7 @@ This folder contains **example** signers so the round trip works out of the box.
 
 | Example | Chain | Runs on | Dependencies | Network | Tested in CI |
 |---|---|---|---|---|---|
-| [`solana/solana-sign.mjs`](solana/solana-sign.mjs) | Solana | Node 18+ | none | only with `--refresh-blockhash` / `--broadcast` | yes |
+| [`solana/solana-sign.mjs`](solana/solana-sign.mjs) | Solana | Node 18+ | none | only the `blockhash` / `broadcast` commands and the `--refresh-blockhash` / `--broadcast` options | yes |
 | [`solana/solana_sign.py`](solana/solana_sign.py) | Solana | Python 3.8+ | `cryptography` | never | yes |
 | [`solana/ledger-sign.mjs`](solana/ledger-sign.mjs) | Solana | Node 18+ | `@ledgerhq/*` (see `solana/package.json`) | never (USB) | no, needs a device |
 
@@ -31,18 +31,42 @@ single file with no imports).
   get the bytes to sign with `solana-sign.mjs message envelope.json`, sign them however you
   like, and paste the 64-byte signature back. The extension attaches it to the transaction.
 
+### Keys
+
+`--keypair <file>` accepts either format people actually have: the JSON array that
+`solana-keygen` writes, or a base58 secret key as Phantom and Solflare export it.
+`--keypair -` reads the key from standard input instead; on a terminal the input is hidden,
+so it never appears on screen or in your shell history.
+
 ### Slow pipelines and expiry (Solana)
 
 A Solana transaction expires about a minute after the dApp fetched its blockhash. If your
-pipeline takes longer, either:
+pipeline takes longer, give it a new blockhash just before signing.
 
-1. on an online machine, `solana-sign.mjs sign envelope.json --keypair … --refresh-blockhash`
-   (new blockhash, then sign), and paste the result; the extension flags it as *rebuilt*; or
-2. sign and broadcast yourself (`--broadcast`), then use **I broadcast it myself**, or paste
-   the transaction id if the dApp asked the wallet to send.
+**Fully air-gapped** (the signing machine never goes online):
 
-A blockhash refresh is refused when someone else has already signed the transaction, because
-it would invalidate their signature.
+```bash
+# 1. online machine (or copy a recent blockhash from any block explorer):
+node solana-sign.mjs blockhash --network mainnet
+# 2. offline machine, within about a minute:
+node solana-sign.mjs sign envelope.json --keypair - --blockhash <value> --out result.json
+# 3. back online: send it and wait for confirmation
+node solana-sign.mjs broadcast result.json
+```
+
+Then paste the printed `txid` into the sign window if the dApp asked the wallet to send, or
+click **I broadcast it myself**. `solana_sign.py` supports `--blockhash` as well.
+
+**Online signer:** `sign envelope.json --keypair - --refresh-blockhash --broadcast` does all
+three in one step.
+
+`broadcast` waits until the transaction is confirmed, reports an on-chain failure, or tells you
+the blockhash expired before it landed (sign again). `--no-wait` returns right after sending.
+Use `--network mainnet|devnet|testnet` or `--rpc <url>` (e.g. a paid provider); otherwise the
+network recorded in the envelope or result is used.
+
+A new blockhash is refused when someone else has already signed the transaction, because it
+would invalidate their signature, and is unnecessary for durable-nonce transactions.
 
 ## Moving files across the air gap
 
@@ -80,7 +104,7 @@ Paste any one of these into the sign window. JSON is recommended because it carr
 |---|---|
 | `{"envelopeId": "…", "signedTransaction": "<base64>"}` | the signed transaction (may be rebuilt) |
 | `{"envelopeId": "…", "signature": "<base58 or base64>"}` | a 64-byte signature over the original message |
-| `{"envelopeId": "…", "txid": "…"}` | you broadcast it; the transaction id |
+| `{"envelopeId": "…", "txid": "…"}` | you broadcast it; the transaction id (what `broadcast` prints) |
 | a bare base58 signature, base64 transaction, or txid | same as above, detected automatically |
 
 Before delivering, the extension checks that your address signed, that the signature is valid,

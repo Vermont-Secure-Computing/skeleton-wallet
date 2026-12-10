@@ -128,6 +128,16 @@ export class LegacySolanaProvider {
     return { signature: res!.signature, publicKey: this.publicKey! };
   }
 
+  /** Phantom-style signIn: returns { address, signedMessage, signature }. */
+  async signIn(input?: Record<string, unknown>) {
+    const { signIn } = this.#feature<{
+      signIn(...i: unknown[]): Promise<{ account: { address: string }; signedMessage: Uint8Array; signature: Uint8Array }[]>;
+    }>('solana:signIn');
+    const [res] = await signIn(input ?? {});
+    this.#sync();
+    return { address: this.publicKey!, signedMessage: res!.signedMessage, signature: res!.signature };
+  }
+
   /** Phantom-style request(); only the methods above are supported. */
   async request({ method, params }: { method: string; params?: Record<string, unknown> }) {
     switch (method) {
@@ -137,6 +147,8 @@ export class LegacySolanaProvider {
         return this.disconnect();
       case 'signMessage':
         return this.signMessage(params?.message as Uint8Array);
+      case 'signIn':
+        return this.signIn(params);
       default:
         throw new WalletError(ERROR.UNSUPPORTED_METHOD);
     }

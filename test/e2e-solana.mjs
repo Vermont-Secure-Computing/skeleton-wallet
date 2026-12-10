@@ -142,7 +142,7 @@ await step('Wallet Standard discovery: registered with Solana features and chain
   assert.ok(info, 'wallet not found');
   assert.equal(info.version, '1.0.0');
   assert.ok(info.chains.includes('solana:devnet'));
-  for (const f of ['standard:connect', 'standard:disconnect', 'standard:events', 'solana:signTransaction', 'solana:signAndSendTransaction', 'solana:signMessage']) {
+  for (const f of ['standard:connect', 'standard:disconnect', 'standard:events', 'solana:signTransaction', 'solana:signAndSendTransaction', 'solana:signMessage', 'solana:signIn']) {
     assert.ok(info.features.includes(f), `missing ${f}`);
   }
   assert.equal(info.icon, 'data:image/svg+xml;base64,');
@@ -257,7 +257,7 @@ await step('co-signed transaction: rebuild forbidden (script refuses, popup bloc
   assert.deepEqual(env.rebuild, { allowed: false, reason: 'co-signed' });
   assert.match(await popup.textContent('body'), /Other parties have already signed/);
   const envFile = await saveEnvelope(env);
-  assert.throws(() => runScript('sign', envFile, '--keypair', A.file, '--refresh-blockhash', '--rpc', 'http://127.0.0.1:9'), /cannot refresh the blockhash/);
+  assert.throws(() => runScript('sign', envFile, '--keypair', A.file, '--refresh-blockhash', '--rpc', 'http://127.0.0.1:9'), /cannot change the blockhash/);
   // A rebuilt version must be refused by the popup.
   const re = Buffer.from(tx);
   randomBytes(32).copy(re, 1 + 128 + 4 + 96);
@@ -307,6 +307,89 @@ await step('signAndSendTransaction: pasted txid returned as the 64-byte signatur
   const r = await result();
   assert.ok(r.ok, r.msg);
   assert.deepEqual(Buffer.from(r.v), fakeTxid);
+});
+
+/** Independent re-implementation of the SIWS text format, to check the extension's output. */
+function siwsText(f) {
+  let m = `${f.domain} wants you to sign in with your Solana account:\n${f.address}`;
+  if (f.statement) m += `\n\n${f.statement}`;
+  const lines = [];
+  for (const [k, label] of [['uri', 'URI'], ['version', 'Version'], ['chainId', 'Chain ID'], ['nonce', 'Nonce'], ['issuedAt', 'Issued At'], ['expirationTime', 'Expiration Time'], ['notBefore', 'Not Before'], ['requestId', 'Request ID']]) {
+    if (f[k]) lines.push(`${label}: ${f[k]}`);
+  }
+  if (f.resources) lines.push('Resources:', ...f.resources.map((r) => `- ${r}`));
+  if (lines.length) m += `\n\n${lines.join('\n')}`;
+  return m;
+}
+
+const SIGN_IN = `const w = window.__w(); const [res] = await w.features['solana:signIn'].signIn(arg); return { address: res.account.address, msg: new TextDecoder().decode(res.signedMessage), sig: [...res.signature], type: res.signatureType };`;
+
+await step('signIn from disconnected: connect window, then sign-in window with fields; SIWS text exact, signature valid', async () => {
+  await page.evaluate(() => window.__w().features['standard:disconnect'].disconnect());
+  const host = new URL(page.url()).host;
+  const input = { domain: host, statement: 'Sign in to Test dApp', uri: page.url(), version: '1', chainId: 'devnet', nonce: 'a1b2c3d4', issuedAt: '2026-12-09T12:00:00Z', resources: ['https://example.org/terms'] };
+  const connectP = nextPopup();
+  await page.evaluate(`window.__r = (async (arg) => { ${SIGN_IN} })(${JSON.stringify(input)}).then(v => ({ ok: true, v }), e => ({ ok: false, code: e.code, msg: e.message })); undefined`);
+  const connect = await connectP;
+  await connect.waitForSelector('input.mono');
+  await connect.fill('input.mono', A.address);
+  const signP = nextPopup();
+  await connect.click('button.primary');
+  const popup = await signP;
+  const env = await envelopeFrom(popup);
+  assert.equal(env.method, 'solana:signIn');
+  const body = await popup.textContent('body');
+  assert.match(body, /Sign-in request/);
+  assert.match(body, /Nonce\s*a1b2c3d4/);
+  assert.doesNotMatch(body, /Do not sign/);
+  const out = runScript('sign', await saveEnvelope(env), '--keypair', A.file);
+  assert.match(await pasteAndCheck(popup, out), /Signature verified/);
+  await popup.click('button.primary');
+  const r = await result();
+  assert.ok(r.ok, r.msg);
+  assert.equal(r.v.address, A.address);
+  assert.equal(r.v.type, 'ed25519');
+  assert.equal(r.v.msg, siwsText({ ...input, address: A.address }));
+  assert.ok(verify(A.pub, Buffer.from(r.v.msg), new Uint8Array(r.v.sig)));
+});
+
+await step('signIn with no fields: wallet fills domain and address only; missing-nonce warning', async () => {
+  const popup = await start(SIGN_IN, {});
+  const env = await envelopeFrom(popup);
+  const host = new URL(page.url()).host;
+  assert.equal(env.summary, siwsText({ domain: host, address: A.address }));
+  assert.match(await popup.textContent('body'), /No nonce/);
+  await popup.getByRole('button', { name: 'Reject' }).click();
+  assert.equal((await result()).code, 4001);
+});
+
+await step('signIn for another domain: blocking warning shown (phishing check)', async () => {
+  const popup = await start(SIGN_IN, { domain: 'bank.example', nonce: 'x1' });
+  await envelopeFrom(popup);
+  const body = await popup.textContent('body');
+  assert.match(body, /for "bank\.example", but the request comes from/);
+  assert.match(body, /Do not sign/);
+  await popup.getByRole('button', { name: 'Reject' }).click();
+  assert.equal((await result()).code, 4001);
+});
+
+await step('signIn for a different address than the connected one is refused without a window', async () => {
+  const r = await page.evaluate(async (other) => {
+    try { await window.__w().features['solana:signIn'].signIn({ address: other }); return 'resolved'; } catch (e) { return e.message; }
+  }, C.address);
+  assert.match(r, /connected account is/);
+});
+
+await step('legacy window.solana.signIn returns address, signedMessage, signature', async () => {
+  const popup = await start(`const r = await window.solana.signIn({ nonce: 'n9' }); return { addr: r.address.toBase58(), sig: [...r.signature], msg: new TextDecoder().decode(r.signedMessage) };`);
+  const env = await envelopeFrom(popup);
+  await pasteAndCheck(popup, runScript('sign', await saveEnvelope(env), '--keypair', A.file));
+  await popup.click('button.primary');
+  const r = await result();
+  assert.ok(r.ok, r.msg);
+  assert.equal(r.v.addr, A.address);
+  assert.match(r.v.msg, /Nonce: n9/);
+  assert.ok(verify(A.pub, Buffer.from(r.v.msg), new Uint8Array(r.v.sig)));
 });
 
 await step('legacy window.solana: trusted connect, signTransaction with raw bytes', async () => {

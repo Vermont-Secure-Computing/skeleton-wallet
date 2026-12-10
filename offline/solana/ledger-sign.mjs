@@ -76,7 +76,7 @@ try {
     const env = JSON.parse(readFileSync(args[1] ?? die('envelope file required'), 'utf8'));
     if (env.version !== 1 || env.family !== 'solana') die('not a skeleton-wallet Solana envelope (v1)');
     if (env.accountAddress !== me) die(`device address at ${path} is ${me}, but the request is for ${env.accountAddress}`);
-    if (env.method === 'solana:signMessage') die('the Ledger Solana app cannot sign arbitrary dApp messages (see header)');
+    if (env.method === 'solana:signMessage' || env.method === 'solana:signIn') die('the Ledger Solana app cannot sign arbitrary dApp messages or sign-in requests (see header)');
 
     const tx = Buffer.from(env.payload.data, 'base64');
     const { sigOff, msg, signers } = parseTx(tx);

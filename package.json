@@ -11,7 +11,9 @@
     "build:safari": "node scripts/build.mjs safari",
     "dev": "node scripts/build.mjs --watch chrome",
     "typecheck": "tsc --noEmit",
-    "test:e2e": "node scripts/build.mjs chrome && node test/e2e-chrome.mjs && node test/e2e-solana.mjs"
+    "test:e2e": "node scripts/build.mjs chrome && node test/e2e-chrome.mjs && node test/e2e-solana.mjs",
+    "test:offline": "node scripts/build.mjs >/dev/null && node --test test/offline-solana.mjs",
+    "test": "npm run test:offline && npm run test:e2e"
   },
   "devDependencies": {
     "esbuild": "^0.24.0",
