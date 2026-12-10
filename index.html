@@ -1,0 +1,431 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Skeleton Wallet: a browser wallet with no keys</title>
+  <meta name="description" content="A browser wallet that holds no keys and signs nothing. dApps see a normal wallet; you sign on your own device, offline if you like, and paste the result back.">
+  <meta property="og:title" content="Skeleton Wallet: a browser wallet with no keys">
+  <meta property="og:description" content="dApps see a normal wallet. It holds no keys, signs nothing and makes no network requests. You sign wherever you trust.">
+  <meta property="og:image" content="https://skeletonwallet.org/img/icon-128.png">
+  <link rel="canonical" href="https://skeletonwallet.org/">
+  <meta property="og:url" content="https://skeletonwallet.org/">
+  <link rel="icon" href="img/favicon-32.png" sizes="32x32">
+  <link rel="icon" href="img/icon.svg" type="image/svg+xml">
+  <style>
+    /* Fira Sans (SIL Open Font License, see fonts/OFL.txt), self-hosted and subset to the
+       characters this page uses: the page makes no requests to any other host. */
+    @font-face { font-family: 'Fira Sans'; font-weight: 400; font-style: normal; font-display: swap; src: url('fonts/fira-sans-400.woff') format('woff'); }
+    @font-face { font-family: 'Fira Sans'; font-weight: 500; font-style: normal; font-display: swap; src: url('fonts/fira-sans-500.woff') format('woff'); }
+    @font-face { font-family: 'Fira Sans'; font-weight: 700; font-style: normal; font-display: swap; src: url('fonts/fira-sans-700.woff') format('woff'); }
+    @font-face { font-family: 'Fira Sans'; font-weight: 800; font-style: normal; font-display: swap; src: url('fonts/fira-sans-800.woff') format('woff'); }
+    :root {
+      --film: #133538;
+      --film-deep: #0b2124;
+      --bone: #ebe6d6;
+      --bone-dim: #a9b9b4;
+      --brass: #c9a96e;
+      --paper: #edf1ef;
+      --ink: #12302e;
+      --ink-soft: #4b625f;
+      --rule: #cfd9d6;
+      --brass-ink: #7d5f27;
+      --wide: 1120px;
+      --text: 66ch;
+      --sans: 'Fira Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+      --narrow: 'Fira Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+      --code: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+    body { margin: 0; background: var(--paper); color: var(--ink); font: 400 17px/1.6 var(--sans); -webkit-font-smoothing: antialiased; }
+    a { color: var(--brass-ink); text-underline-offset: 3px; }
+    a:hover { color: var(--ink); }
+    :focus-visible { outline: 3px solid var(--brass); outline-offset: 3px; border-radius: 4px; }
+    .wrap { max-width: var(--wide); margin: 0 auto; padding: 0 28px; }
+    p, li { max-width: var(--text); }
+    h2 { font: 800 clamp(28px, 3.4vw, 40px)/1.1 var(--sans); letter-spacing: -0.02em; margin: 0 0 20px; }
+    h3 { font: 700 19px/1.3 var(--sans); margin: 0 0 6px; }
+    code, pre { font-family: var(--code); font-size: 0.86em; }
+    code { background: #dfe7e4; padding: 1px 5px; border-radius: 4px; }
+
+    /* ---------- hero: the radiograph ---------- */
+    .hero {
+      color: var(--bone);
+      background:
+        radial-gradient(ellipse 70% 80% at 68% 45%, #21575a 0%, var(--film) 45%, var(--film-deep) 100%);
+      position: relative;
+      overflow: hidden;
+    }
+    .hero::after { /* faint film grain */
+      content: ''; position: absolute; inset: 0; pointer-events: none; opacity: 0.08; mix-blend-mode: screen;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    }
+    .topbar { display: flex; align-items: center; justify-content: space-between; padding: 22px 0; position: relative; z-index: 1; }
+    .brand { display: flex; align-items: center; gap: 10px; font: 700 18px var(--sans); color: var(--bone); text-decoration: none; }
+    .brand img { width: 32px; height: 32px; }
+    .topbar nav { display: flex; gap: 22px; font: 500 15px var(--narrow); }
+    .topbar nav a { color: var(--bone-dim); text-decoration: none; }
+    .topbar nav a:hover { color: var(--bone); }
+    .hero-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 40px; align-items: center; padding: 40px 0 88px; position: relative; z-index: 1; }
+    .hero h1 { font: 800 clamp(44px, 5.6vw, 78px)/0.98 var(--sans); letter-spacing: -0.035em; margin: 0 0 24px; }
+    .hero .lede { font-size: 19px; line-height: 1.55; color: #d3dcd8; margin: 0 0 32px; max-width: 34em; }
+    .actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+    .btn { display: inline-block; font: 700 16px var(--sans); padding: 13px 22px; border-radius: 8px; text-decoration: none; border: 2px solid var(--bone); }
+    .btn-solid { background: var(--bone); color: var(--film-deep); }
+    .btn-solid:hover { background: #fff; color: var(--film-deep); }
+    .btn-line { color: var(--bone); }
+    .btn-line:hover { background: rgba(235, 230, 214, 0.1); color: var(--bone); }
+    .hero .fine { font: 500 15px var(--narrow); color: var(--bone-dim); margin-top: 22px; }
+
+    .xray { width: 100%; height: auto; display: block; overflow: visible; }
+    .xray .bone { fill: none; stroke: var(--bone); stroke-linecap: round; stroke-linejoin: round; }
+    .xray .glow { filter: url(#glow); }
+    .xray .callout { stroke: var(--bone-dim); stroke-width: 1.5; fill: none; }
+    .xray .dot { fill: var(--bone); }
+    .xray text { font-family: var(--narrow); font-weight: 600; font-size: 21px; fill: var(--bone); }
+    .xray text.sub { font-weight: 500; font-size: 16px; fill: var(--bone-dim); }
+    .xray .brass { stroke: var(--brass); }
+    .xray text.brass-t { fill: var(--brass); }
+    /* the one orchestrated moment: the callouts draw in once */
+    @media (prefers-reduced-motion: no-preference) {
+      .xray .callout { stroke-dasharray: 260; stroke-dashoffset: 260; animation: draw 0.9s ease-out forwards; }
+      .xray .label { opacity: 0; animation: appear 0.5s ease-out forwards; }
+      .xray .c1 { animation-delay: 0.3s; } .xray .c2 { animation-delay: 0.6s; } .xray .c3 { animation-delay: 0.9s; } .xray .c4 { animation-delay: 1.2s; }
+      .xray .l1 { animation-delay: 0.9s; } .xray .l2 { animation-delay: 1.2s; } .xray .l3 { animation-delay: 1.5s; } .xray .l4 { animation-delay: 1.8s; }
+    }
+    @keyframes draw { to { stroke-dashoffset: 0; } }
+    @keyframes appear { to { opacity: 1; } }
+
+    /* ---------- sections ---------- */
+    section { padding: 96px 0; border-top: 1px solid var(--rule); }
+    section:first-of-type { border-top: 0; }
+    .intro { font-size: 20px; line-height: 1.55; color: var(--ink-soft); margin: 0 0 40px; }
+
+    .how { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 420px); gap: 64px; align-items: start; }
+    .steps { list-style: none; counter-reset: step; padding: 0; margin: 0; }
+    .steps li { counter-increment: step; position: relative; padding: 0 0 30px 64px; }
+    .steps li::before {
+      content: counter(step); position: absolute; left: 0; top: -4px;
+      width: 42px; height: 42px; border-radius: 50%; border: 2px solid var(--ink);
+      display: grid; place-items: center; font: 700 18px var(--sans);
+    }
+    .steps li:not(:last-child)::after { content: ''; position: absolute; left: 20px; top: 44px; bottom: 4px; width: 2px; background: var(--rule); }
+    .steps p { margin: 0; color: var(--ink-soft); }
+    .shot { position: sticky; top: 24px; margin: 0; }
+    .shot img { width: 100%; height: auto; display: block; border-radius: 12px; border: 1px solid var(--rule); box-shadow: 0 24px 48px -24px rgba(18, 48, 46, 0.35); background: #fbfaf7; }
+    .shot figcaption { font: 500 15px var(--narrow); color: var(--ink-soft); margin-top: 12px; }
+
+    .why { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 56px; }
+    .why p { margin: 0 0 16px; }
+    .quote { font: 700 clamp(22px, 2.4vw, 28px)/1.3 var(--sans); letter-spacing: -0.01em; border-left: 4px solid var(--brass); padding-left: 24px; margin: 0; align-self: center; }
+
+    .lists { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 56px; }
+    .lists ul { padding: 0; margin: 0; list-style: none; }
+    .lists li { padding: 14px 0 14px 34px; border-top: 1px solid var(--rule); position: relative; }
+    .lists li::before { position: absolute; left: 0; top: 13px; font: 700 18px var(--sans); }
+    .checks li::before { content: '✓'; color: #2f6b4f; }
+    .never li::before { content: '✕'; color: #9a3b2c; }
+    .lists .note { font-size: 15px; color: var(--ink-soft); margin-top: 16px; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 16px; }
+    th { text-align: left; font: 600 15px var(--narrow); color: var(--ink-soft); padding: 0 16px 10px 0; border-bottom: 2px solid var(--ink); }
+    td { padding: 14px 16px 14px 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
+    td:first-child { font-weight: 700; white-space: nowrap; }
+    .table-scroll { overflow-x: auto; }
+
+    .chains { display: flex; flex-wrap: wrap; gap: 10px; padding: 0; margin: 0; list-style: none; }
+    .chains li { border: 1.5px solid var(--rule); border-radius: 999px; padding: 8px 16px; font-weight: 500; }
+    .chains li.live { border-color: var(--ink); background: var(--ink); color: var(--paper); }
+    .chains li span { font: 500 14px var(--narrow); opacity: 0.75; margin-left: 6px; }
+
+    pre { background: var(--film-deep); color: var(--bone); padding: 18px 20px; border-radius: 10px; overflow-x: auto; line-height: 1.55; margin: 0 0 28px; max-width: 760px; }
+    pre code { background: none; padding: 0; color: inherit; font-size: inherit; }
+    pre .c { color: #7f9893; }
+    details { border-top: 1px solid var(--rule); padding: 16px 0; max-width: 760px; }
+    details:last-of-type { border-bottom: 1px solid var(--rule); }
+    summary { cursor: pointer; font-weight: 700; font-size: 18px; }
+    summary::marker { color: var(--brass-ink); }
+    details ol { margin: 12px 0 0; padding-left: 22px; color: var(--ink-soft); }
+    details li { margin-bottom: 6px; }
+
+    .warranty { background: #e3e9e6; }
+    .warranty p { margin: 0 0 14px; }
+
+
+    /* ---------- credits: maker and sponsor ---------- */
+    .credits { background: var(--paper); padding: 72px 0; border-top: 1px solid var(--rule); }
+    .credits .wrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 48px; }
+    .credit { display: flex; flex-direction: column; gap: 14px; align-items: flex-start; }
+    .credit p { margin: 0; color: var(--ink-soft); }
+    .credit .role { font: 600 15px var(--narrow); color: var(--ink-soft); }
+    .logo-link { display: inline-flex; align-items: center; min-height: 56px; text-decoration: none; color: var(--ink); }
+    .logo-link img { width: auto; display: block; }
+    .logo-vsc { height: 168px; }
+    .logo-vericeive { height: 56px; margin: 56px 0; } /* optically matches the taller VSC mark */
+    @media (max-width: 900px) { .credits .wrap { grid-template-columns: 1fr; } }
+
+    footer { background: var(--film-deep); color: var(--bone-dim); padding: 40px 0; font-size: 15px; }
+    footer .wrap { display: flex; flex-wrap: wrap; gap: 16px 32px; justify-content: space-between; align-items: center; }
+    footer a { color: var(--bone); }
+
+    /* ---------- responsive ---------- */
+    @media (max-width: 900px) {
+      .hero-grid, .how, .why, .lists { grid-template-columns: 1fr; }
+      .hero-grid { padding-bottom: 64px; }
+      .shot { position: static; max-width: 420px; }
+      section { padding: 72px 0; }
+      .topbar nav { display: none; }
+    }
+    @media (max-width: 520px) {
+      body { font-size: 16px; }
+      .wrap { padding: 0 20px; }
+      .xray text.sub { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="topbar">
+      <a class="brand" href="#"><img src="img/icon.svg" alt="">Skeleton Wallet</a>
+      <nav aria-label="Sections">
+        <a href="#how">How it works</a>
+        <a href="#signers">Signers</a>
+        <a href="#install">Install</a>
+        <a href="https://github.com/Vermont-Secure-Computing/skeleton-wallet">GitHub</a>
+      </nav>
+    </div>
+
+    <div class="hero-grid">
+      <div>
+        <h1>A wallet with nothing inside.</h1>
+        <p class="lede">Skeleton Wallet looks like a normal wallet to every dApp, but it holds no keys and signs nothing. When a site asks for a signature, it hands you the raw transaction. Sign it on whatever you trust, offline if you like, and paste the result back.</p>
+        <div class="actions">
+          <a class="btn btn-solid" href="#install">Install from source</a>
+          <a class="btn btn-line" href="https://github.com/Vermont-Secure-Computing/skeleton-wallet">View the code</a>
+        </div>
+        <p class="fine">Free and open source, MIT licensed. Solana today, more chains on the way.</p>
+      </div>
+
+      <svg class="xray" viewBox="0 0 760 500" role="img" aria-labelledby="xray-title xray-desc">
+        <title id="xray-title">An x-ray of Skeleton Wallet</title>
+        <desc id="xray-desc">A wallet drawn as an x-ray. It is hollow: the only thing inside is a card with your public address. The clasp has an empty keyhole. Labels: your public address is the only thing it stores; no private key and no seed phrase; nothing inside to steal; no network access.</desc>
+        <defs>
+          <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
+            <feGaussianBlur stdDeviation="5" result="b"/>
+            <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
+        </defs>
+
+        <g class="glow">
+          <!-- address card: the only thing it holds -->
+          <g transform="rotate(-9 300 150)">
+            <rect class="bone brass" x="200" y="90" width="210" height="124" rx="14" stroke-width="5" fill="rgba(201,169,110,0.08)"/>
+            <line class="bone brass" x1="226" y1="126" x2="320" y2="126" stroke-width="6"/>
+            <text class="brass-t" x="226" y="166" style="font-size:18px">3nZN…VksH</text>
+          </g>
+          <!-- hollow body -->
+          <rect class="bone" x="150" y="180" width="340" height="250" rx="34" stroke-width="9" fill="rgba(11,33,36,0.82)"/>
+          <!-- ribs -->
+          <g class="bone" stroke-width="7">
+            <line x1="200" y1="250" x2="330" y2="250"/>
+            <line x1="200" y1="300" x2="315" y2="300"/>
+            <line x1="200" y1="350" x2="300" y2="350"/>
+          </g>
+          <!-- empty card slots -->
+          <rect class="bone" x="200" y="384" width="150" height="20" rx="6" stroke-width="2.5" stroke-dasharray="6 7" opacity="0.6"/>
+          <!-- clasp with empty keyhole -->
+          <rect class="bone" x="410" y="262" width="140" height="92" rx="26" stroke-width="8" fill="rgba(11,33,36,0.9)"/>
+          <circle class="bone brass" cx="480" cy="308" r="15" stroke-width="5" stroke-dasharray="7 6"/>
+        </g>
+
+        <!-- callouts -->
+        <path class="callout c1" d="M206 96 L170 70 L20 70"/>
+        <circle class="dot label l1" cx="206" cy="96" r="4"/>
+        <g class="label l1"><text class="brass-t" x="20" y="34">Your public address</text><text class="sub" x="20" y="58">The only thing it stores</text></g>
+
+        <path class="callout c2" d="M497 308 L600 308 L620 268"/>
+        <circle class="dot label l2" cx="497" cy="308" r="4"/>
+        <g class="label l2"><text x="600" y="232">No private key,</text><text x="600" y="256">no seed phrase</text></g>
+
+        <path class="callout c3" d="M200 300 L140 300 L126 326"/>
+        <circle class="dot label l3" cx="200" cy="300" r="4"/>
+        <g class="label l3" text-anchor="end"><text x="136" y="352">Nothing inside</text><text x="136" y="376">to steal</text></g>
+
+        <path class="callout c4" d="M470 430 L520 466 L560 466"/>
+        <circle class="dot label l4" cx="470" cy="430" r="4"/>
+        <g class="label l4"><text x="568" y="473">No network access</text></g>
+      </svg>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section id="how">
+    <div class="wrap how">
+      <div>
+        <h2>How a signature gets made</h2>
+        <p class="intro">The dApp never knows the difference. It talks to the wallet as usual; the wallet just routes the one step that needs a key out to you.</p>
+        <ol class="steps">
+          <li><h3>The dApp asks to connect</h3><p>A small window opens and you paste your public address. That address is all the wallet ever stores.</p></li>
+          <li><h3>The dApp asks for a signature</h3><p>The window shows the exact transaction: which programs it calls, who pays the fee and when it expires. Copy it or download it as a file.</p></li>
+          <li><h3>You sign it elsewhere</h3><p>A hardware wallet, an air-gapped laptop, a script on another machine. The wallet doesn't need to know which.</p></li>
+          <li><h3>You paste the result back</h3><p>The wallet checks your signature and hands it to the dApp, which carries on as if nothing unusual happened. Or broadcast it yourself and tell the dApp you're done.</p></li>
+        </ol>
+      </div>
+      <figure class="shot">
+        <img src="img/sign-window.png" width="420" height="738" alt="The Skeleton Wallet signing window: the request from Example dApp, the transaction summary, the payload with copy and download buttons, and a pasted signed transaction that has been checked as identical to the original and verified against the user's address.">
+        <figcaption>The signing window after a result is pasted back: identical to what the dApp built, signature verified.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap why">
+      <div>
+        <h2>Why it exists</h2>
+        <p>Browser wallets decide which sites you're allowed to use. Their scam filters and reputation lists sometimes block legitimate dApps, and there is often no appeal and no explanation.</p>
+        <p>If you keep your keys offline, your options are thinner still. QR and WalletConnect flows keep the key off your computer, but the signing device still has to be online and the same filters still apply.</p>
+        <p>Skeleton Wallet takes the wallet out of that decision. It shows you what needs signing and gets out of the way.</p>
+      </div>
+      <p class="quote">A signing buffer, not a signer. The extension can be compromised and you lose nothing, because there is nothing in it.</p>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <h2>Careful about what comes back</h2>
+      <p class="intro">Holding no keys doesn't mean passing along anything you paste. Before the dApp sees a result, the wallet looks at it.</p>
+      <div class="lists">
+        <div>
+          <h3>It checks</h3>
+          <ul class="checks">
+            <li>That your address signed and the signature is valid. It verifies with the browser's built-in cryptography; it never signs.</li>
+            <li>Whether the transaction is exactly the one the dApp built, or how it changed: a fresh blockhash, or different contents.</li>
+            <li>That nobody rebuilt a transaction someone else already signed, since that would void their signature.</li>
+            <li>That you pasted the right file for the right request, from the right key.</li>
+          </ul>
+        </div>
+        <div>
+          <h3>It never</h3>
+          <ul class="never">
+            <li>Holds a private key or seed phrase</li>
+            <li>Signs anything</li>
+            <li>Makes a network request, reads balances or talks to an RPC node</li>
+            <li>Decides for you which sites are safe</li>
+          </ul>
+          <p class="note">"No network" is enforced, not promised: the extension requests no site access for network calls, and its pages block outgoing connections. You can check both in its manifest.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="signers">
+    <div class="wrap">
+      <h2>Bring your own signer</h2>
+      <p class="intro">Signing is your choice and your responsibility. To get you started, the project ships short example signers you can read in full.</p>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>Example</th><th>Good for</th><th>Needs</th><th>Network</th></tr></thead>
+          <tbody>
+            <tr><td>solana-sign.mjs</td><td>A keypair file, online or air-gapped. Can fetch a fresh blockhash or broadcast for you.</td><td>Node</td><td>Only when you ask</td></tr>
+            <tr><td>solana_sign.py</td><td>A keypair file on an air-gapped machine that has Python</td><td>Python, <code>cryptography</code></td><td>Never</td></tr>
+            <tr><td>ledger-sign.mjs</td><td>A Ledger with the Solana app</td><td>Node, Ledger libraries</td><td>Never (USB)</td></tr>
+            <tr><td>Anything else</td><td>Export the raw bytes, sign them with your device or service, paste the 64-byte signature</td><td></td><td></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p style="margin-top:20px">The request and result formats are documented in <a href="https://github.com/Vermont-Secure-Computing/skeleton-wallet/tree/main/offline">offline/README.md</a>, so writing your own signer takes an afternoon.</p>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <h2>Chains</h2>
+      <ul class="chains" aria-label="Supported and planned chains">
+        <li class="live">Solana <span>available</span></li>
+        <li>Ethereum &amp; EVM chains <span>next</span></li>
+        <li>Bitcoin <span>planned</span></li>
+        <li>Sui <span>planned</span></li>
+        <li>Cosmos <span>planned</span></li>
+        <li>TON <span>planned</span></li>
+      </ul>
+      <p style="margin-top:24px">On Solana, dApps find it through the Wallet Standard like any modern wallet, and older dApps through <code>window.solana</code>. It can also present itself as Phantom or MetaMask for dApps that only list those; that's off unless you turn it on.</p>
+    </div>
+  </section>
+
+  <section id="install">
+    <div class="wrap">
+      <h2>Install</h2>
+      <p class="intro">It isn't in the browser stores yet. Build it from source; it takes a minute.</p>
+<pre><code>git clone https://github.com/Vermont-Secure-Computing/skeleton-wallet
+cd skeleton-wallet
+pnpm install
+pnpm build   <span class="c"># dist/chrome, dist/firefox, dist/safari, dist/offline</span></code></pre>
+      <details open>
+        <summary>Chrome, Edge, Brave</summary>
+        <ol>
+          <li>Open <code>chrome://extensions</code> (or <code>edge://</code>, <code>brave://</code>) and turn on Developer mode.</li>
+          <li>Click Load unpacked and choose <code>dist/chrome</code>.</li>
+          <li>Pin the icon, open a dApp, and connect.</li>
+        </ol>
+      </details>
+      <details>
+        <summary>Firefox (128 or later)</summary>
+        <ol>
+          <li>Open <code>about:debugging#/runtime/this-firefox</code> and click Load Temporary Add-on.</li>
+          <li>Choose <code>dist/firefox/manifest.json</code>.</li>
+          <li>In <code>about:addons</code>, open Skeleton Wallet's permissions and allow access to websites. Firefox makes this opt-in.</li>
+        </ol>
+      </details>
+      <details>
+        <summary>Safari (Mac, with Xcode)</summary>
+        <ol>
+          <li>Run <code>xcrun safari-web-extension-converter dist/safari</code> and build the project it creates.</li>
+          <li>In Safari, enable the Develop menu and choose Allow Unsigned Extensions.</li>
+          <li>Turn the extension on in Settings → Extensions and allow it on websites.</li>
+        </ol>
+      </details>
+    </div>
+  </section>
+
+  <section class="warranty">
+    <div class="wrap">
+      <h2>No warranty</h2>
+      <p>Skeleton Wallet and the example signers are provided as is, without warranty of any kind, under the <a href="https://github.com/Vermont-Secure-Computing/skeleton-wallet/blob/main/LICENSE">MIT License</a>.</p>
+      <p>The extension has no keys to lose, but the rest of your setup is yours: your signing device, your machine, and what you agree to sign. Read the transaction summary before you sign, and read the example code before you trust it with a key.</p>
+    </div>
+  </section>
+</main>
+
+<section class="credits" aria-label="Who makes Skeleton Wallet">
+  <div class="wrap">
+    <div class="credit">
+      <span class="role">Built by</span>
+      <a class="logo-link" href="https://github.com/Vermont-Secure-Computing">
+        <img class="logo-vsc" src="img/vsc-logo.png" width="173" height="216" alt="Vermont Secure Computing Consultancy">
+      </a>
+      <p>Open-source tools for keeping keys where they belong: with you.</p>
+    </div>
+    <div class="credit">
+      <span class="role">Sponsored by</span>
+      <a class="logo-link" href="https://vericeive.com" rel="sponsored noopener">
+        <img class="logo-vericeive" src="img/vericeive-logo.png" width="361" height="112" alt="Vericeive">
+      </a>
+      <p>Vericeive makes the Lucky Cat Terminal app, which we think is the world's best point-of-sale app. Thanks for supporting this project. <a href="https://vericeive.com" rel="sponsored noopener">Visit vericeive.com</a></p>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span>Skeleton Wallet is MIT licensed, by <a href="https://github.com/Vermont-Secure-Computing">Vermont Secure Computing</a>. Sponsored by <a href="https://vericeive.com" rel="sponsored noopener">Vericeive</a>.</span>
+    <span><a href="https://github.com/Vermont-Secure-Computing/skeleton-wallet">Source on GitHub</a> &nbsp; <a href="https://github.com/Vermont-Secure-Computing/skeleton-wallet/tree/main/docs/architecture.md">Architecture</a></span>
+  </div>
+</footer>
+
+</body>
+</html>
