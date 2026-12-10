@@ -137,3 +137,17 @@ wallet, and the UI is small. The only build dependency is esbuild.
   from the site's host and `address` from the account). The sign window shows the parsed fields and
   blocks with a warning when the domain is not the requesting site; it also flags expired,
   not-yet-valid and nonce-less requests. Signers treat it as a message.
+
+## Addresses and accounts
+
+- **Address book** (`PersistedState.addresses`, v2): every address the user entered, with labels,
+  most recently used first; several per chain. Watch-only addresses of others are allowed: the
+  site sees that wallet, and signing simply fails. v1 state (one address per chain) migrates on read.
+- **Connect window:** pick a saved address or enter another; the window explains that connecting
+  shares the address and that sign-in needs a signature.
+- **Switching:** the toolbar popup has an account switcher per connected site. The background
+  tracks which tabs show which origin (from each page's `hello`), so a switch or a disconnect is
+  pushed to open pages at once (`accountsChanged` / `disconnected`); Wallet Standard emits
+  `change`, `window.solana` emits `accountChanged` / `disconnect`. No extra permissions needed.
+- **Declining sign-in** is labelled "Skip sign-in (browse read-only)", since most dApps fall back
+  to a read-only view.

@@ -359,7 +359,7 @@ await step('signIn with no fields: wallet fills domain and address only; missing
   const host = new URL(page.url()).host;
   assert.equal(env.summary, siwsText({ domain: host, address: A.address }));
   assert.match(await popup.textContent('body'), /No nonce/);
-  await popup.getByRole('button', { name: 'Reject' }).click();
+  await popup.getByRole('button', { name: 'Skip sign-in (browse read-only)' }).click();
   assert.equal((await result()).code, 4001);
 });
 
@@ -369,7 +369,7 @@ await step('signIn for another domain: blocking warning shown (phishing check)',
   const body = await popup.textContent('body');
   assert.match(body, /for "bank\.example", but the request comes from/);
   assert.match(body, /Do not sign/);
-  await popup.getByRole('button', { name: 'Reject' }).click();
+  await popup.getByRole('button', { name: 'Skip sign-in (browse read-only)' }).click();
   assert.equal((await result()).code, 4001);
 });
 
@@ -419,6 +419,78 @@ await step('transaction not requiring the connected account is refused before an
     } catch (e) { return e.message; }
   }, [...tx]);
   assert.match(r, /does not require a signature/);
+});
+
+// --- address book and account switching -------------------------------------------
+
+const extId = await (async () => {
+  const sw = ctx.serviceWorkers()[0] ?? (await ctx.waitForEvent('serviceworker'));
+  return new URL(sw.url()).host;
+})();
+async function openHome() {
+  const home = await ctx.newPage();
+  await home.goto(`chrome-extension://${extId}/popup/index.html`);
+  await home.waitForSelector('h1');
+  return home;
+}
+
+await step('address book: add a labelled address from the toolbar popup', async () => {
+  const home = await openHome();
+  await home.click('summary:has-text("Add an address")');
+  await home.fill('input[aria-label="Public address"]', WRONG.address);
+  await home.fill('input[aria-label="Label"]', 'watch: other');
+  await home.click('button:has-text("Add address")');
+  await home.waitForFunction(() => document.body.textContent.includes('watch: other'));
+  await home.close();
+});
+
+await step('switch account from the toolbar: dApp gets a change event and the new address (Wallet Standard + window.solana)', async () => {
+  await page.evaluate(() => {
+    window.__ch = [];
+    window.__w().features['standard:events'].on('change', (p) => p.accounts && window.__ch.push(p.accounts[0]?.address ?? null));
+    window.__legacy = [];
+    window.solana.on('accountChanged', (pk) => window.__legacy.push(pk.toBase58()));
+  });
+  const home = await openHome();
+  const sel = home.locator('select[aria-label^="Solana account for"]');
+  const optionText = await sel.locator('option', { hasText: 'watch: other' }).textContent();
+  await sel.selectOption({ label: optionText });
+  await page.waitForFunction((b) => window.__w().accounts[0]?.address === b, WRONG.address, { timeout: 5000 });
+  assert.deepEqual(await page.evaluate(() => window.__ch), [WRONG.address]);
+  assert.deepEqual(await page.evaluate(() => window.__legacy), [WRONG.address]);
+  assert.equal(await page.evaluate(() => window.solana.publicKey.toBase58()), WRONG.address);
+  await home.close();
+});
+
+await step('disconnect from the toolbar reaches the open dApp page', async () => {
+  const home = await openHome();
+  await home.locator('.site button:has-text("Disconnect")').click();
+  await page.waitForFunction(() => window.__w().accounts.length === 0, null, { timeout: 5000 });
+  assert.equal(await page.evaluate(() => window.solana.isConnected), false);
+  await home.close();
+});
+
+await step('connect window lists saved addresses (most recent first); picking one connects it', async () => {
+  const popup = await start(`const r = await window.__w().features['standard:connect'].connect(); return r.accounts[0].address;`);
+  await popup.waitForSelector('fieldset.picker');
+  const labels = await popup.locator('.pick-label').allTextContents();
+  assert.equal(labels[0], 'watch: other');
+  assert.ok(labels.includes('Another address'));
+  assert.match(await popup.textContent('body'), /Connecting shares this address so the site can show what it owns/);
+  assert.equal(await popup.isDisabled('button.primary'), false, 'first saved address is preselected');
+  await popup.locator('label.pick', { hasText: A.address.slice(0, 8) }).click();
+  await popup.click('button.primary');
+  const r = await result();
+  assert.ok(r.ok, r.msg);
+  assert.equal(r.v, A.address);
+});
+
+await step('sign-in window offers "Skip sign-in (browse read-only)" instead of Reject', async () => {
+  const popup = await start(SIGN_IN, { nonce: 'skip1' });
+  await envelopeFrom(popup);
+  assert.equal(await popup.getByRole('button', { name: 'Reject' }).count(), 0);
+  await popup.getByRole('button', { name: 'Skip sign-in (browse read-only)' }).click();
+  assert.equal((await result()).code, 4001);
 });
 
 await ctx.close();
