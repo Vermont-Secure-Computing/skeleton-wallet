@@ -4,7 +4,7 @@
  * Implements the registration protocol and features by hand, so the extension has no
  * runtime dependencies:
  *   standard:connect, standard:disconnect, standard:events,
- *   solana:signTransaction, solana:signAndSendTransaction, solana:signMessage
+ *   solana:signTransaction, solana:signAndSendTransaction, solana:signMessage, solana:signIn
  */
 import { ERROR, WALLET_NAME } from '../../core/constants';
 import { base58ToBytes } from '../../core/encoding';
@@ -13,10 +13,11 @@ import { withSignature, parseTransaction, signerIndex } from '../../core/solana/
 import type { Account, DeliveryResult } from '../../core/types';
 import { WalletError, type SkeletonClient } from '../shared/client';
 import { ICON } from '../shared/icon';
-import { messageInput, transactionInput, WS_TO_CAIP } from './envelope';
+import { messageInput, signInInput, transactionInput, WS_TO_CAIP } from './envelope';
+import { completeSignInFields, sanitizeSignInInput } from '../../core/solana/siws';
 
 const SOLANA_CHAINS = Object.keys(WS_TO_CAIP) as `${string}:${string}`[];
-const ACCOUNT_FEATURES = ['solana:signTransaction', 'solana:signAndSendTransaction', 'solana:signMessage'] as const;
+const ACCOUNT_FEATURES = ['solana:signTransaction', 'solana:signAndSendTransaction', 'solana:signMessage', 'solana:signIn'] as const;
 
 // --- minimal Wallet Standard types (structural; matches @wallet-standard/base 1.x) ---
 
@@ -73,6 +74,7 @@ export class SkeletonSolanaWallet {
         signAndSendTransaction: this.#signAndSendTransaction,
       },
       'solana:signMessage': { version: '1.0.0', signMessage: this.#signMessage },
+      'solana:signIn': { version: '1.0.0', signIn: this.#signIn },
     });
 
     client.onAccountsChanged((accounts) => {
@@ -151,6 +153,34 @@ export class SkeletonSolanaWallet {
       const res = await this.client.requestSignature(messageInput(input.message, input.account.address));
       if (res.kind !== 'signedMessage') throw new WalletError(ERROR.MISMATCH);
       out.push({ signedMessage: input.message, signature: decodeData(res.signature) });
+    }
+    return out;
+  };
+
+  /**
+   * Sign-In With Solana: connect (opening the connect window if needed), then sign the
+   * SIWS message built from the dApp's fields. One sign window per input.
+   */
+  #signIn = async (...inputs: unknown[]) => {
+    const out: { account: WalletAccount; signedMessage: Uint8Array; signature: Uint8Array; signatureType: 'ed25519' }[] = [];
+    for (const raw of inputs.length ? inputs : [{}]) {
+      const input = sanitizeSignInInput(raw);
+      if (!this.#accounts.length || (input.address && input.address !== this.#accounts[0]!.address)) {
+        await this.#connect();
+      }
+      const account = this.#accounts[0];
+      if (!account) throw new WalletError(ERROR.USER_REJECTED);
+      if (input.address && input.address !== account.address) {
+        throw new WalletError({
+          code: ERROR.MISMATCH.code,
+          message: `Sign-in requested for ${input.address}, but the connected account is ${account.address}.`,
+        });
+      }
+      const fields = completeSignInFields(input, location.host, account.address);
+      const { input: env, message } = signInInput(fields);
+      const res = await this.client.requestSignature(env);
+      if (res.kind !== 'signedMessage') throw new WalletError(ERROR.MISMATCH);
+      out.push({ account, signedMessage: message, signature: decodeData(res.signature), signatureType: 'ed25519' });
     }
     return out;
   };

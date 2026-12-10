@@ -53,7 +53,8 @@ export type WalletInterface =
 export type SolanaMethod =
   | 'solana:signTransaction'
   | 'solana:signAndSendTransaction'
-  | 'solana:signMessage';
+  | 'solana:signMessage'
+  | 'solana:signIn';
 
 export type EvmMethod =
   | 'evm:eth_signTransaction'

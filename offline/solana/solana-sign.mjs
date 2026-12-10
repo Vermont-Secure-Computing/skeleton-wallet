@@ -50,6 +50,9 @@ Air-gapped refresh: run "blockhash" online (or copy one from a block explorer), 
 --blockhash <value> within about a minute. Carry result.json back and run "broadcast" online.
 Paste result.json (or the printed txid) into the skeleton-wallet sign window.`;
 
+const MESSAGE_METHODS = ['solana:signMessage', 'solana:signIn'];
+const isMessage = (env) => MESSAGE_METHODS.includes(env.method);
+
 const NETWORKS = {
   mainnet: { chain: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp', rpc: 'https://api.mainnet-beta.solana.com' },
   devnet: { chain: 'solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1', rpc: 'https://api.devnet.solana.com' },
@@ -282,7 +285,8 @@ function cmdInspect(env) {
   console.log(`dApp      ${env.dappOrigin}`);
   console.log(`account   ${env.accountAddress}`);
   console.log(`network   ${networkOfChain(env.chain) ?? env.chain}`);
-  if (env.method === 'solana:signMessage') {
+  if (isMessage(env)) {
+    if (env.method === 'solana:signIn') console.log('type      Sign-In With Solana: check the domain below is the site you meant');
     console.log(`message   ${env.summary ?? `(binary, ${payload.length} bytes)`}`);
     return;
   }
@@ -297,7 +301,7 @@ function cmdInspect(env) {
 
 function cmdMessage(env, opts) {
   const payload = base64ToBytes(env.payload.data);
-  const bytes = env.method === 'solana:signMessage' ? payload : parseTransaction(payload).message;
+  const bytes = isMessage(env) ? payload : parseTransaction(payload).message;
   if (opts.out) {
     writeFileSync(opts.out, bytes);
     info(`wrote ${bytes.length} bytes to ${opts.out}`);
@@ -312,7 +316,7 @@ async function cmdSign(env, opts) {
   const payload = base64ToBytes(env.payload.data);
   const base = { envelopeId: env.envelopeId, chain: env.chain };
 
-  if (env.method === 'solana:signMessage') {
+  if (isMessage(env)) {
     const { key } = await loadKey(opts.keypair, env.accountAddress);
     return output({ ...base, signature: bytesToBase58(signBytes(key, payload)) }, opts);
   }

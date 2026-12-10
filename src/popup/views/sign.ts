@@ -2,6 +2,7 @@ import { FAMILIES, chainInfo } from '../../core/chains';
 import { isMessageMethod, isSendMethod } from '../../core/methods';
 import { parsePaste } from '../../core/paste';
 import { checkDelivery } from '../../core/checks';
+import { signInWarnings, type SignInFields } from '../../core/solana/siws';
 import type { DeliveryResult } from '../../core/types';
 import type { ExportEnvelope, PendingSign, Settlement } from '../../core/types';
 import { truncate } from '../../core/util';
@@ -115,14 +116,21 @@ export async function renderSign(envelopeId: string) {
       ? 'Other parties have already signed this transaction. Do not change its blockhash or nonce: that would invalidate their signatures.'
       : 'This transaction must be signed exactly as given.'));
   }
+  const signIn = env.method === 'solana:signIn' ? (env.params?.signIn as SignInFields | undefined) : undefined;
+  // Sign-in warnings (wrong domain = possible phishing) go right under the fields, not below the fold.
+  const signInNotes = signIn
+    ? signInWarnings(signIn, env.dappOrigin).map((w) => h('div', { class: w.level === 'error' ? 'note err' : 'note warn' }, w.text))
+    : [];
   if (env.otherRequiredSigners?.length) {
     notes.push(h('div', { class: 'note warn' }, `Also requires signatures from: ${env.otherRequiredSigners.map((s) => truncate(s)).join(', ')}`));
   }
 
   const chain = chainInfo(env.chain);
   mount(
-    h('div', { class: 'row spread' }, h('h1', {}, message ? 'Message signing request' : 'Signing request'), h('span', { class: 'badge' }, env.method)),
-    h('p', {}, h('strong', {}, env.dappTitle || env.dappOrigin), ` asks you to sign ${message ? 'a message' : 'a transaction'} on ${fam.label}${chain ? ` ${chain.name}` : ''}.`),
+    h('div', { class: 'row spread' }, h('h1', {}, signIn ? 'Sign-in request' : message ? 'Message signing request' : 'Signing request'), h('span', { class: 'badge' }, env.method)),
+    h('p', {}, h('strong', {}, env.dappTitle || env.dappOrigin), signIn ? ` asks you to sign in with your ${fam.label} account.` : ` asks you to sign ${message ? 'a message' : 'a transaction'} on ${fam.label}${chain ? ` ${chain.name}` : ''}.`),
+    signIn && h('dl', { class: 'kv signin' }, ...signInRows(signIn)),
+    ...signInNotes,
     h('dl', { class: 'kv' },
       h('dt', {}, 'Origin'), h('dd', { class: 'mono' }, env.dappOrigin),
       h('dt', {}, 'Account'), h('dd', { class: 'mono' }, env.accountAddress),
@@ -150,6 +158,22 @@ export async function renderSign(envelopeId: string) {
     ),
     pending.orphaned && h('div', { class: 'row end' }, h('button', { onclick: async () => { await call({ type: 'dismissSign', envelopeId }); closeSelf(); } }, 'Dismiss')),
   );
+}
+
+function signInRows(f: SignInFields): Node[] {
+  const rows: [string, string | undefined][] = [
+    ['Domain', f.domain],
+    ['Statement', f.statement],
+    ['URI', f.uri],
+    ['Chain', f.chainId],
+    ['Nonce', f.nonce],
+    ['Issued', f.issuedAt],
+    ['Expires', f.expirationTime],
+    ['Not before', f.notBefore],
+    ['Request ID', f.requestId],
+    ['Resources', f.resources?.join('\n')],
+  ];
+  return rows.filter(([, v]) => v).flatMap(([k, v]) => [h('dt', {}, k), h('dd', { class: k === 'Domain' || k === 'URI' || k === 'Nonce' ? 'mono' : '' }, v!)]);
 }
 
 function downloadEnvelope(env: ExportEnvelope) {

@@ -132,4 +132,8 @@ wallet, and the UI is small. The only build dependency is esbuild.
   Node script sharing the wire parser. `inspect`, `message` (raw bytes for a hardware/other signer),
   `sign --keypair` (air-gapped by default; `--refresh-blockhash` and `--broadcast` use RPC),
   `attach --signature`.
-- Not yet: `solana:signIn` (Sign-In With Solana). dApps that need it fall back to `signMessage`.
+- **Sign-In With Solana** (`solana:signIn`, plus `window.solana.signIn`): connects if needed, then builds
+  the SIWS message exactly as the reference implementation does (the wallet fills only `domain`
+  from the site's host and `address` from the account). The sign window shows the parsed fields and
+  blocks with a warning when the domain is not the requesting site; it also flags expired,
+  not-yet-valid and nonce-less requests. Signers treat it as a message.

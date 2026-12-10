@@ -313,3 +313,24 @@ test('python and node produce byte-identical results for the same key and blockh
   const p = JSON.parse((await py(['sign', file, '--keypair', k, '--blockhash', hash])).stdout);
   assert.equal(p.signedTransaction, n.signedTransaction); // Ed25519 is deterministic
 });
+
+test('signIn envelopes: Node and Python sign the SIWS text; inspect flags it as a sign-in', async () => {
+  const A = keypair();
+  const text = `127.0.0.1 wants you to sign in with your Solana account:\n${A.address}\n\nNonce: abc123`;
+  const { file } = await envelope(Buffer.from(text), A.address, { method: 'solana:signIn', summary: text });
+  const k = await keyFile(A.json);
+  const n = JSON.parse((await signer(['sign', file, '--keypair', k])).stdout);
+  const p = JSON.parse((await py(['sign', file, '--keypair', k])).stdout);
+  for (const out of [n, p]) assert.ok(verify(A.pub, Buffer.from(text), Buffer.from(base58Decode(out.signature))));
+  assert.equal(n.signature, p.signature);
+  assert.match((await signer(['inspect', file])).stdout, /Sign-In With Solana/);
+});
+
+function base58Decode(s) {
+  let n = 0n;
+  for (const c of s) n = n * 58n + BigInt(B58.indexOf(c));
+  const hex = n.toString(16);
+  const body = Buffer.from(hex.length % 2 ? '0' + hex : hex, 'hex');
+  const lead = s.match(/^1*/)[0].length;
+  return Buffer.concat([Buffer.alloc(lead), body]);
+}

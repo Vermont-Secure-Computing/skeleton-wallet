@@ -158,7 +158,7 @@ def main():
 
     env = load_envelope(a.envelope)
     payload = base64.b64decode(env["payload"]["data"])
-    is_message = env["method"] == "solana:signMessage"
+    is_message = env["method"] in ("solana:signMessage", "solana:signIn")
 
     if a.command == "inspect":
         print(f"request   {env['envelopeId']}  {env['method']}")

@@ -4,6 +4,7 @@ import { base58ToBytes, bytesToBase58, bytesToBase64 } from '../../core/encoding
 import { describeTransaction, durableNonceAccount, isZero, parseTransaction, signerIndex } from '../../core/solana/wire';
 import type { ChainRef, SolanaMethod } from '../../core/types';
 import type { SignInput } from '../shared/client';
+import { createSignInMessage, type SignInFields } from '../../core/solana/siws';
 import { WalletError } from '../shared/client';
 
 export const SCRIPT = 'solana-sign.mjs';
@@ -99,4 +100,33 @@ function previewText(bytes: Uint8Array): string | undefined {
   } catch {
     return undefined;
   }
+}
+
+export function signInInput(fields: SignInFields, wsChain?: string): { input: SignInput; message: Uint8Array } {
+  const text = createSignInMessage(fields);
+  const message = new TextEncoder().encode(text);
+  return {
+    message,
+    input: {
+      family: 'solana',
+      chain: toCaip(wsChain ?? (fields.chainId?.startsWith('solana:') ? fields.chainId : fields.chainId ? `solana:${fields.chainId}` : undefined)),
+      method: 'solana:signIn',
+      via: 'wallet-standard',
+      accountAddress: fields.address,
+      payload: { encoding: 'base64', data: bytesToBase64(message) },
+      params: { signIn: fields },
+      expiry: { kind: 'none' },
+      rebuild: { allowed: false, reason: 'message' },
+      summary: text,
+      signingInstructions: {
+        script: SCRIPT,
+        steps: [
+          'This is a sign-in message (Sign-In With Solana). Check that the domain is the site you are on.',
+          'Download the envelope JSON (button above).',
+          `node ${SCRIPT} sign envelope.json --keypair <file, or - to paste the key> --out result.json  (or sign the message bytes with your device: node ${SCRIPT} message envelope.json --out message.bin)`,
+          'Paste result.json or the 64-byte signature below and click Deliver.',
+        ],
+      },
+    },
+  };
 }
