@@ -2,7 +2,7 @@
   "name": "skeleton-wallet-offline-solana-examples",
   "private": true,
   "type": "module",
-  "description": "Dependencies for the Ledger example only. solana-sign.mjs and solana_sign.py need none of this.",
+  "description": "Dependencies for the Ledger example only. solana-sign.mjs and solana_sign.py need none of this. Review and pin versions before installing.",
   "dependencies": {
     "@ledgerhq/hw-app-solana": "^7.2.0",
     "@ledgerhq/hw-transport-node-hid": "^6.29.0"

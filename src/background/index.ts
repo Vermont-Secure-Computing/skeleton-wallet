@@ -20,7 +20,7 @@ import type {
   WireMessage,
 } from '../core/types';
 import { errReply, okReply } from '../core/util';
-import { clearSessionFallback, getPersisted, getSession, mutatePersisted, mutateSession } from './state';
+import { clearSessionFallback, getPersisted, getSession, mutatePersisted, mutateSession, sameAddress, upsertAddress } from './state';
 import { closeWindow, focusWindow, openRequestWindow } from './windows';
 
 // ---------------------------------------------------------------------------
@@ -75,6 +75,9 @@ async function handlePage(msg: PageToBackground, origin: string, tabId: number):
   switch (msg.type) {
     case 'hello':
       await orphanTab(tabId);
+      await mutateSession((ss) => {
+        ss.tabs[String(tabId)] = origin; // remember which site this tab shows, for account switches
+      });
       return okReply(null);
 
     case 'getConnection': {
@@ -232,20 +235,35 @@ async function handlePopup(msg: PopupToBackground): Promise<Reply<unknown>> {
 
     case 'saveAccount':
       await mutatePersisted((s) => {
-        s.accounts[msg.account.chain] = msg.account;
+        upsertAddress(s, msg.account);
       });
       return okReply(null);
 
     case 'forgetAccount':
+      // Removes it from the address book only; sites currently connected with it stay connected.
       await mutatePersisted((s) => {
-        delete s.accounts[msg.chain];
+        s.addresses = s.addresses.filter((a) => !sameAddress(a, msg));
       });
       return okReply(null);
+
+    case 'switchAccount': {
+      const accounts = await mutatePersisted((s) => {
+        const conn = s.connections[msg.origin];
+        if (!conn) return null;
+        upsertAddress(s, msg.account);
+        conn.accounts = [...conn.accounts.filter((a) => a.family !== msg.account.family), msg.account];
+        return conn.accounts;
+      });
+      if (!accounts) return errReply(ERROR.UNAUTHORIZED, `${msg.origin} is not connected.`);
+      await pushToOrigin(msg.origin, { type: 'accountsChanged', accounts });
+      return okReply(null);
+    }
 
     case 'forgetConnection':
       await mutatePersisted((s) => {
         delete s.connections[msg.origin];
       });
+      await pushToOrigin(msg.origin, { type: 'disconnected' });
       return okReply(null);
   }
   return errReply(ERROR.UNSUPPORTED_METHOD);
@@ -262,7 +280,7 @@ async function settleConnect(requestId: string, settlement: ConnectSettlement) {
   if (settlement.ok) {
     const acct = settlement.account;
     accounts = await mutatePersisted((s) => {
-      s.accounts[acct.chain] = acct;
+      upsertAddress(s, acct);
       const origin = p.request.dappOrigin;
       const conn = s.connections[origin] ?? { origin, accounts: [], connectedAt: Date.now() };
       // One account per family per origin: replace any previous one.
@@ -307,7 +325,18 @@ async function orphanTab(tabId: number) {
   await updateBadge();
 }
 
-ext.tabs.onRemoved.addListener((tabId) => void orphanTab(tabId));
+/** Push to every open tab currently showing `origin`. */
+async function pushToOrigin(origin: string, msg: BackgroundToPage) {
+  const { tabs } = await getSession();
+  await Promise.all(Object.entries(tabs).filter(([, o]) => o === origin).map(([id]) => push(Number(id), msg)));
+}
+
+ext.tabs.onRemoved.addListener((tabId) => {
+  void orphanTab(tabId);
+  void mutateSession((ss) => {
+    delete ss.tabs[String(tabId)];
+  });
+});
 
 ext.windows.onRemoved.addListener(async (windowId) => {
   const ss = await getSession();

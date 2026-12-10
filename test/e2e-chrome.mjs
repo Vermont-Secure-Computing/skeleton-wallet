@@ -169,6 +169,25 @@ await step('closing the dApp tab orphans its sign request; popup says so', async
   assert.match(await popup.textContent('body'), /tab was closed or reloaded/);
 });
 
+await step('stored v1 state (one address per chain) migrates into the address book', async () => {
+  const sw = ctx.serviceWorkers()[0] ?? (await ctx.waitForEvent('serviceworker'));
+  const id = new URL(sw.url()).host;
+  await sw.evaluate((addr) => chrome.storage.local.set({ 'sw:state': {
+    version: 1,
+    accounts: { 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp': { family: 'solana', chain: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp', address: addr, label: 'old cold' } },
+    connections: {}, settings: { impersonate: { metamask: false, phantom: false } },
+  } }), '9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin');
+  const home = await ctx.newPage();
+  await home.goto(`chrome-extension://${id}/popup/index.html`);
+  await home.waitForSelector('h1');
+  assert.match(await home.textContent('body'), /old cold/);
+  const st = await home.evaluate(async () => (await chrome.runtime.sendMessage({ channel: 'popup', msg: { type: 'getState' } })).value);
+  assert.equal(st.version, 2);
+  assert.equal(st.addresses[0].address, '9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin');
+  assert.equal(st.accounts, undefined);
+  await home.close();
+});
+
 await step('manifest requests no host permissions and blocks network from extension pages', async () => {
   const sw = ctx.serviceWorkers()[0] ?? (await ctx.waitForEvent('serviceworker'));
   const m = await sw.evaluate(() => chrome.runtime.getManifest());

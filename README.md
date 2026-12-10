@@ -64,6 +64,12 @@ src/icons/       icon sources (SVG) and PNGs; scripts/icons.sh regenerates
 test/            end-to-end tests
 ```
 
+## Dependencies
+
+The extension and website ship no third-party code; build tools are pinned and CI uses no
+third-party actions. See [docs/supply-chain.md](docs/supply-chain.md), including how to verify a build
+against its published hashes.
+
 ## License
 
 [MIT](LICENSE). Provided as is, without warranty; see the license and [offline/README.md](offline/README.md).

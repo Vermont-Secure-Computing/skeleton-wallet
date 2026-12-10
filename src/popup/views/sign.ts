@@ -104,7 +104,8 @@ export async function renderSign(envelopeId: string) {
       void settle({ ok: false, reason: 'broadcast-externally' });
     },
   }, 'I broadcast it myself');
-  const rejectBtn = h('button', { onclick: () => void settle({ ok: false, reason: 'user-rejected' }) }, 'Reject');
+  // For sign-in, declining is a normal choice: most dApps fall back to a read-only view.
+  const rejectBtn = h('button', { onclick: () => void settle({ ok: false, reason: 'user-rejected' }) }, env.method === 'solana:signIn' ? 'Skip sign-in (browse read-only)' : 'Reject');
 
   // --- warnings ---------------------------------------------------------------
   const notes: Node[] = [];
