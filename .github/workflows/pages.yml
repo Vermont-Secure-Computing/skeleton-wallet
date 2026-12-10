@@ -1,9 +1,7 @@
-# Publishes site/ to the website.
+# Publishes site/ to the gh-pages branch.
+# Pages setting: Settings → Pages → Source "Deploy from a branch", branch "gh-pages" / (root).
 #
-# Works with either Pages setting:
-#  - Settings → Pages → Source "Deploy from a branch", branch "gh-pages" / root  (recommended)
-#  - Settings → Pages → Source "GitHub Actions"
-# The first job copies site/ to the gh-pages branch; the second deploys it directly via Actions.
+# No third-party actions: every step is plain shell, readable in full here.
 name: Deploy website
 
 on:
@@ -17,14 +15,21 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  gh-pages-branch:
+  publish:
     runs-on: ubuntu-latest
     permissions:
-      contents: write
+      contents: write   # push to gh-pages
     steps:
-      - uses: actions/checkout@v4
       - name: Publish site/ to the gh-pages branch
+        env:
+          TOKEN: ${{ github.token }}
         run: |
+          set -euo pipefail
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
+          git init -q src && cd src
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git -c http.extraheader="$auth" fetch -q --depth 1 origin "$GITHUB_SHA"
+          git checkout -q FETCH_HEAD
           cd site
           touch .nojekyll                      # serve files as-is, no Jekyll
           git init -q -b gh-pages
@@ -32,23 +37,4 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
           git commit -q -m "Deploy website from ${GITHUB_SHA}"
-          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" gh-pages
-
-  actions-deploy:
-    runs-on: ubuntu-latest
-    continue-on-error: true   # fails harmlessly when Pages is set to deploy from a branch
-    permissions:
-      contents: read
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: site
-      - id: deployment
-        uses: actions/deploy-pages@v4
+          git -c http.extraheader="$auth" push -q -f "https://github.com/${GITHUB_REPOSITORY}.git" gh-pages

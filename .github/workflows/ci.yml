@@ -1,0 +1,68 @@
+# Type-check, build, test, and publish build hashes for every push to main and every PR.
+#
+# No third-party actions: every step is plain shell. Tool versions are pinned in package.json
+# (exact versions + pnpm-lock.yaml) and here (pnpm, Python cryptography).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out (plain git)
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git init -q .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git -c http.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)" \
+            fetch -q --depth 1 origin "$GITHUB_SHA"
+          git checkout -q FETCH_HEAD
+
+      - name: Install pinned tools
+        run: |
+          set -euo pipefail
+          node --version
+          npm install -g pnpm@10.28.0
+          if [ ! -f pnpm-lock.yaml ]; then
+            echo "::error::pnpm-lock.yaml is missing. Run 'pnpm install' locally and commit the lockfile."
+            exit 1
+          fi
+          pnpm install --frozen-lockfile
+          python3 -m venv .venv
+          .venv/bin/pip install --quiet cryptography==50.0.1
+          echo "$PWD/.venv/bin" >> "$GITHUB_PATH"   # python3 for the Python example signer
+
+      - name: Type-check
+        run: pnpm typecheck
+
+      - name: Build (all browsers + offline signers) and hash
+        run: node scripts/build.mjs
+
+      - name: Offline signer tests (Node + Python, mock RPC)
+        run: node --test test/offline-solana.mjs
+
+      - name: Browser tests (Chrome)
+        env:
+          CHROME: /usr/bin/google-chrome
+        run: |
+          node test/e2e-chrome.mjs
+          node test/e2e-solana.mjs
+
+      - name: Publish build hashes
+        run: |
+          {
+            echo "### Build hashes (dist/SHA256SUMS)"
+            echo "Rebuild from this commit with the pinned tools and compare: \`cd dist && sha256sum -c SHA256SUMS\`"
+            echo '```'
+            cat dist/SHA256SUMS
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

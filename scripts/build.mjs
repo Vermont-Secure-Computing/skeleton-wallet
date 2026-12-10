@@ -13,7 +13,8 @@
  * the manifest.
  */
 import { build, context } from 'esbuild';
-import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -116,3 +117,23 @@ async function buildOffline() {
 }
 
 await Promise.all([...selected.map(buildTarget), watch ? null : buildOffline()]);
+
+/**
+ * dist/SHA256SUMS: one line per shipped file, sorted. The build is deterministic (pinned
+ * esbuild, no minification, no timestamps), so anyone can rebuild a release from source and
+ * compare with `sha256sum -c` or against the hashes CI publishes.
+ */
+async function writeHashes() {
+  const dist = join(root, 'dist');
+  const files = (await readdir(dist, { recursive: true, withFileTypes: true }))
+    .filter((e) => e.isFile())
+    .map((e) => join(e.parentPath ?? e.path, e.name).slice(dist.length + 1))
+    .filter((f) => f !== 'SHA256SUMS')
+    .sort();
+  const lines = [];
+  for (const f of files) lines.push(`${createHash('sha256').update(await readFile(join(dist, f))).digest('hex')}  ${f}`);
+  await writeFile(join(dist, 'SHA256SUMS'), lines.join('\n') + '\n');
+  console.log(`hashed ${files.length} files -> dist/SHA256SUMS`);
+}
+
+if (!watch) await writeHashes();

@@ -4,6 +4,11 @@
   "private": true,
   "type": "module",
   "description": "Keyless signing-buffer browser wallet extension",
+  "license": "MIT",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=18"
+  },
   "scripts": {
     "build": "tsc --noEmit && node scripts/build.mjs",
     "build:chrome": "node scripts/build.mjs chrome",
@@ -13,12 +18,17 @@
     "typecheck": "tsc --noEmit",
     "test:e2e": "node scripts/build.mjs chrome && node test/e2e-chrome.mjs && node test/e2e-solana.mjs",
     "test:offline": "node scripts/build.mjs >/dev/null && node --test test/offline-solana.mjs",
-    "test": "npm run test:offline && npm run test:e2e"
+    "test": "node scripts/build.mjs >/dev/null && node --test test/offline-solana.mjs && node test/e2e-chrome.mjs && node test/e2e-solana.mjs",
+    "hashes": "node scripts/build.mjs >/dev/null && cat dist/SHA256SUMS"
   },
   "devDependencies": {
-    "esbuild": "^0.24.0",
-    "typescript": "^5.6.3",
-    "playwright": "^1.49.0"
+    "esbuild": "0.28.2",
+    "playwright": "1.63.0",
+    "typescript": "7.0.2"
   },
-  "license": "MIT"
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "esbuild"
+    ]
+  }
 }
