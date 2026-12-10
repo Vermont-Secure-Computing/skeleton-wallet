@@ -19,16 +19,17 @@ export const toCaip = (wsChain?: string): ChainRef =>
 
 const TX_STEPS = [
   'Download the envelope JSON (button above) and move it to your signing machine.',
-  `Keypair file: node ${SCRIPT} sign envelope.json --keypair <file> --out result.json`,
-  `More than ~60 s will pass? Add --refresh-blockhash --rpc <url> (new blockhash; only if not co-signed).`,
+  `Sign: node ${SCRIPT} sign envelope.json --keypair <file, or - to paste the key> --out result.json`,
+  `Taking more than ~60 s? On an online machine run: node ${SCRIPT} blockhash (or copy a recent blockhash from a block explorer), then add --blockhash <value> when signing. Not possible if the transaction is co-signed.`,
   `Hardware or other signer: node ${SCRIPT} message envelope.json --out message.bin, sign those bytes, and paste the 64-byte signature here.`,
-  'Paste result.json (or the signature) below and click Deliver. Or broadcast it yourself (--broadcast --rpc <url>) and use "I broadcast it myself".',
+  `Paste result.json (or the signature) below and click Deliver. Or send it yourself from an online machine with node ${SCRIPT} broadcast result.json, then click "I broadcast it myself".`,
 ];
 
 const SEND_STEPS = [
   'This dApp expects the wallet to send the transaction, so paste back a transaction id.',
-  `node ${SCRIPT} sign envelope.json --keypair <file> --refresh-blockhash --broadcast --rpc <url>`,
-  'Paste the printed signature (transaction id) below and click Deliver.',
+  `Online: node ${SCRIPT} sign envelope.json --keypair - --refresh-blockhash --broadcast`,
+  `Air-gapped: sign offline with --blockhash <value>, carry result.json to an online machine, run node ${SCRIPT} broadcast result.json.`,
+  'Paste the printed txid (or the broadcast output JSON) below and click Deliver.',
 ];
 
 export function transactionInput(tx: Uint8Array, address: string, method: SolanaMethod, wsChain?: string): SignInput {

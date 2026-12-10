@@ -257,7 +257,7 @@ await step('co-signed transaction: rebuild forbidden (script refuses, popup bloc
   assert.deepEqual(env.rebuild, { allowed: false, reason: 'co-signed' });
   assert.match(await popup.textContent('body'), /Other parties have already signed/);
   const envFile = await saveEnvelope(env);
-  assert.throws(() => runScript('sign', envFile, '--keypair', A.file, '--refresh-blockhash', '--rpc', 'http://127.0.0.1:9'), /cannot refresh the blockhash/);
+  assert.throws(() => runScript('sign', envFile, '--keypair', A.file, '--refresh-blockhash', '--rpc', 'http://127.0.0.1:9'), /cannot change the blockhash/);
   // A rebuilt version must be refused by the popup.
   const re = Buffer.from(tx);
   randomBytes(32).copy(re, 1 + 128 + 4 + 96);

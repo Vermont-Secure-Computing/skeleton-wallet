@@ -11,13 +11,19 @@ or broadcasting, use solana-sign.mjs on an online machine.
 
   python3 solana_sign.py inspect envelope.json
   python3 solana_sign.py message envelope.json [--out message.bin]
-  python3 solana_sign.py sign    envelope.json --keypair key.json [--out result.json]
+  python3 solana_sign.py sign    envelope.json --keypair <file|-> [--blockhash <base58>] [--out result.json]
 
---keypair takes a solana-keygen JSON file (64-number array: 32-byte seed + 32-byte public key).
-Paste the output JSON back into the skeleton-wallet sign window.
+--keypair takes a file holding a solana-keygen JSON array (64 numbers) or a base58 secret key as
+Phantom/Solflare export it. "--keypair -" reads the key from stdin (hidden on a terminal).
+
+--blockhash swaps in a blockhash you fetched on an online machine (solana-sign.mjs blockhash, or
+copied from a block explorer), then signs. Broadcast within about a minute of fetching it.
+Paste the output JSON back into the skeleton-wallet sign window, or broadcast it from an online
+machine with solana-sign.mjs broadcast result.json.
 """
 import argparse
 import base64
+import getpass
 import json
 import sys
 
@@ -58,20 +64,39 @@ def shortvec(b: bytes, o: int):
 
 
 def parse_tx(tx: bytes):
-    """Returns (signature offset, number of signatures, message bytes, signer pubkeys, blockhash)."""
+    """Returns (signature offset, number of signatures, message bytes, signer pubkeys, blockhash, blockhash offset in tx)."""
     nsigs, o = shortvec(tx, 0)
     sig_off = o
-    msg = tx[o + 64 * nsigs:]
+    msg_off = o + 64 * nsigs
+    msg = tx[msg_off:]
     m = 1 if msg[0] & 0x80 else 0
     if m and msg[0] & 0x7F != 0:
         raise ValueError("unsupported transaction version")
     nreq = msg[m]
     nkeys, k = shortvec(msg, m + 3)
     keys = [msg[k + 32 * i: k + 32 * (i + 1)] for i in range(nkeys)]
-    blockhash = msg[k + 32 * nkeys: k + 32 * nkeys + 32]
+    bh_off = k + 32 * nkeys
+    blockhash = msg[bh_off: bh_off + 32]
     if nreq != nsigs:
         raise ValueError("signature count does not match header")
-    return sig_off, nsigs, msg, keys[:nreq], blockhash
+    return sig_off, nsigs, msg, keys[:nreq], blockhash, msg_off + bh_off
+
+
+def first_ix_is_advance_nonce(msg: bytes) -> bool:
+    """True if the first instruction is SystemProgram.AdvanceNonceAccount (durable nonce)."""
+    m = 1 if msg[0] & 0x80 else 0
+    nkeys, k = shortvec(msg, m + 3)
+    keys = [msg[k + 32 * i: k + 32 * (i + 1)] for i in range(nkeys)]
+    o = k + 32 * nkeys + 32
+    nix, o = shortvec(msg, o)
+    if nix == 0:
+        return False
+    prog = msg[o]
+    nacc, o = shortvec(msg, o + 1)
+    o += nacc
+    dlen, o = shortvec(msg, o)
+    data = msg[o: o + dlen]
+    return keys[prog] == bytes(32) and len(data) >= 4 and int.from_bytes(data[:4], "little") == 4
 
 
 def die(msg: str):
@@ -87,15 +112,28 @@ def load_envelope(path: str) -> dict:
     return env
 
 
-def load_keypair(path: str, expected: str) -> Ed25519PrivateKey:
-    with open(path) as f:
-        arr = json.load(f)
-    if not isinstance(arr, list) or len(arr) != 64:
-        die("keypair must be a 64-number JSON array (solana-keygen format)")
-    key = Ed25519PrivateKey.from_private_bytes(bytes(arr[:32]))
+def load_keypair(source: str, expected: str) -> Ed25519PrivateKey:
+    """solana-keygen JSON array or base58 secret key, from a file or ("-") stdin."""
+    if source == "-":
+        text = getpass.getpass("Paste secret key (input hidden): ") if sys.stdin.isatty() else sys.stdin.read()
+    else:
+        with open(source) as f:
+            text = f.read()
+    text = text.strip()
+    if text.startswith("["):
+        raw = bytes(json.loads(text))
+    elif text and all(c in B58 for c in text):
+        raw = b58decode(text)
+    else:
+        die("secret key must be a solana-keygen JSON array or a base58 string")
+    if len(raw) not in (32, 64):
+        die(f"secret key must be 64 bytes (or a 32-byte seed), got {len(raw)}")
+    key = Ed25519PrivateKey.from_private_bytes(raw[:32])
     pub = key.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)
+    if len(raw) == 64 and raw[32:] != pub:
+        die("secret key is corrupt: its public half does not match its seed")
     if b58encode(pub) != expected:
-        die(f"keypair is {b58encode(pub)}, but the request is for {expected}")
+        die(f"key is for {b58encode(pub)}, but the request is for {expected}")
     return key
 
 
@@ -113,7 +151,8 @@ def main():
     ap = argparse.ArgumentParser(description="skeleton-wallet example offline Solana signer")
     ap.add_argument("command", choices=["inspect", "message", "sign"])
     ap.add_argument("envelope")
-    ap.add_argument("--keypair")
+    ap.add_argument("--keypair", help="key file, or - to paste it")
+    ap.add_argument("--blockhash", help="replace the blockhash before signing (base58)")
     ap.add_argument("--out")
     a = ap.parse_args()
 
@@ -123,14 +162,14 @@ def main():
 
     if a.command == "inspect":
         print(f"request   {env['envelopeId']}  {env['method']}")
-        print(f"dApp      {env['dappOrigin']}")
+        print(f"dApp      {env.get('dappOrigin', '?')}")
         print(f"account   {env['accountAddress']}")
         if is_message:
             print(f"message   {env.get('summary') or f'(binary, {len(payload)} bytes)'}")
             return
-        _, _, _, signers, blockhash = parse_tx(payload)
+        _, _, msg, signers, blockhash, _ = parse_tx(payload)
         print(f"summary   {env.get('summary', '')}")
-        print(f"blockhash {b58encode(blockhash)}")
+        print(f"blockhash {b58encode(blockhash)}{' (durable nonce: does not expire)' if first_ix_is_advance_nonce(msg) else ''}")
         for i, s in enumerate(signers):
             print(f"signer {i}  {b58encode(s)}")
         return
@@ -147,26 +186,47 @@ def main():
 
     # sign
     if not a.keypair:
-        die("--keypair required")
-    key = load_keypair(a.keypair, env["accountAddress"])
+        die("--keypair <file|-> required")
+    base = {"envelopeId": env["envelopeId"], "chain": env.get("chain")}
 
     if is_message:
-        return output({"envelopeId": env["envelopeId"], "signature": b58encode(key.sign(payload))}, a.out)
+        key = load_keypair(a.keypair, env["accountAddress"])
+        return output({**base, "signature": b58encode(key.sign(payload))}, a.out)
 
-    sig_off, _, msg, signers, _ = parse_tx(payload)
+    tx = bytearray(payload)
+    rebuilt = False
+    if a.blockhash:
+        if not env["rebuild"]["allowed"]:
+            die(f"cannot change the blockhash: {env['rebuild'].get('reason')} (other signatures would become invalid)")
+        sig_off, nsigs, msg, _, _, bh_off = parse_tx(bytes(tx))
+        if first_ix_is_advance_nonce(msg):
+            die("transaction uses a durable nonce: it does not expire, so no new blockhash is needed")
+        try:
+            hb = b58decode(a.blockhash)
+        except ValueError:
+            die("--blockhash is not valid base58")
+        if len(hb) != 32:
+            die(f"--blockhash must decode to 32 bytes, got {len(hb)}")
+        tx[bh_off: bh_off + 32] = hb
+        tx[sig_off: sig_off + 64 * nsigs] = bytes(64 * nsigs)  # old signatures cover the old blockhash
+        rebuilt = True
+        print("using the given blockhash: broadcast within about a minute of when it was fetched", file=sys.stderr)
+
+    key = load_keypair(a.keypair, env["accountAddress"])
+    sig_off, _, msg, signers, _, _ = parse_tx(bytes(tx))
     me = b58decode(env["accountAddress"])
     try:
         idx = [bytes(s) for s in signers].index(me)
     except ValueError:
         die("account is not a signer of this transaction")
     sig = key.sign(bytes(msg))
-    tx = bytearray(payload)
     tx[sig_off + 64 * idx: sig_off + 64 * (idx + 1)] = sig
     output(
         {
-            "envelopeId": env["envelopeId"],
+            **base,
             "signedTransaction": base64.b64encode(bytes(tx)).decode(),
             "signature": b58encode(sig),
+            "rebuilt": rebuilt,
         },
         a.out,
     )
