@@ -12,10 +12,13 @@
   <meta property="og:url" content="https://skeletonwallet.org/">
   <link rel="icon" href="img/favicon-32.png" sizes="32x32">
   <link rel="icon" href="img/icon.svg" type="image/svg+xml">
-  <!-- Bunny Fonts: a privacy-respecting mirror of Google Fonts (no tracking, no cookies). -->
-  <link rel="preconnect" href="https://fonts.bunny.net">
-  <link rel="stylesheet" href="https://fonts.bunny.net/css?family=archivo:400,500,700,800|archivo-narrow:500,600&display=swap">
   <style>
+    /* Fira Sans (SIL Open Font License, see fonts/OFL.txt), self-hosted and subset to the
+       characters this page uses: the page makes no requests to any other host. */
+    @font-face { font-family: 'Fira Sans'; font-weight: 400; font-style: normal; font-display: swap; src: url('fonts/fira-sans-400.woff') format('woff'); }
+    @font-face { font-family: 'Fira Sans'; font-weight: 500; font-style: normal; font-display: swap; src: url('fonts/fira-sans-500.woff') format('woff'); }
+    @font-face { font-family: 'Fira Sans'; font-weight: 700; font-style: normal; font-display: swap; src: url('fonts/fira-sans-700.woff') format('woff'); }
+    @font-face { font-family: 'Fira Sans'; font-weight: 800; font-style: normal; font-display: swap; src: url('fonts/fira-sans-800.woff') format('woff'); }
     :root {
       --film: #133538;
       --film-deep: #0b2124;
@@ -29,8 +32,8 @@
       --brass-ink: #7d5f27;
       --wide: 1120px;
       --text: 66ch;
-      --sans: 'Archivo', system-ui, -apple-system, 'Segoe UI', sans-serif;
-      --narrow: 'Archivo Narrow', 'Archivo', system-ui, sans-serif;
+      --sans: 'Fira Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+      --narrow: 'Fira Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
       --code: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
     }
     * { box-sizing: border-box; }
