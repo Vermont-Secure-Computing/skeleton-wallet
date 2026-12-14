@@ -8,7 +8,7 @@ depends on and how to check a build.
 | Shipped | Third-party code |
 |---|---|
 | Browser extension (`dist/chrome`, `dist/firefox`, `dist/safari`) | **none** |
-| Website (`site/`) | **none**; fonts are self-hosted (Fira Sans, SIL OFL, `site/fonts/OFL.txt`), no requests to other hosts, no JavaScript |
+| Website (`site/`) | one script: GoatCounter visitor counting (`gc.zgo.at/count.js`, no cookies). Fonts are self-hosted (Fira Sans, SIL OFL, `site/fonts/OFL.txt`). The website is separate from the extension, which ships no third-party code |
 
 The extension's Wallet Standard support, transaction parsing, base58/base64 and UI are all in
 `src/`. Signature *verification* uses the browser's built-in WebCrypto. Shipped code is bundled
