@@ -31,7 +31,9 @@ Pinned to exact versions in `package.json`, with `pnpm-lock.yaml` recording the 
 
 Both workflows (`.github/workflows/ci.yml`, `pages.yml`) use **no third-party actions**: every
 step is plain shell, including the checkout. CI pins pnpm (10.28.0) and, for the Python example
-signer's tests, `cryptography` (50.0.1).
+signer's tests, `cryptography` (50.0.1). The browser tests download the Chromium build that
+Playwright 1.63.0 pins (`playwright install chromium`); branded Google Chrome can't load an
+unpacked extension from the command line.
 
 ## Example signers (`offline/`)
 

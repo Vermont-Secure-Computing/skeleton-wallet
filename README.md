@@ -35,7 +35,9 @@ More example signers (Python for air-gapped machines, Ledger) and the paste-back
 pnpm install
 pnpm build            # typecheck + dist/chrome, dist/firefox, dist/safari
 pnpm dev              # watch mode, Chrome
-pnpm test:e2e         # real Chrome via Playwright (set CHROME=/path/to/chrome if needed)
+pnpm exec playwright install chromium   # once: the browser the tests use
+pnpm test:e2e         # Chromium via Playwright (CHROME=/path for Chromium or Chrome for Testing;
+                      # regular Google Chrome can't load the extension from the command line)
 ```
 
 Load unpacked:

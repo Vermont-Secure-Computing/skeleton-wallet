@@ -84,7 +84,9 @@ const server = createServer((_, res) => {
 await new Promise((r) => server.once('listening', r));
 
 const ctx = await chromium.launchPersistentContext(await mkdtemp(join(tmpdir(), 'sw-prof-')), {
-  executablePath: process.env.CHROME || '/usr/bin/google-chrome',
+  // Default: Playwright's own Chromium. Branded Google Chrome ignores --load-extension (since
+  // Chrome 137), so CHROME should only point at Chromium or Chrome for Testing.
+  executablePath: process.env.CHROME || undefined,
   headless: false,
   args: ['--headless=new', `--disable-extensions-except=${extPath}`, `--load-extension=${extPath}`, '--no-sandbox'],
 });
